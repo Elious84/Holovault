@@ -20,7 +20,7 @@ import { createScheduler } from './services/scheduler.ts';
 import { createSessions } from './auth/sessions.ts';
 
 /** Base de la configuration : Supabase/PostgreSQL si DATABASE_URL, sinon le fichier SQLite local. */
-export const openConfiguredDatabase = (config: Config) => openDatabase(config.DATABASE_URL ? { url: config.DATABASE_URL } : { file: config.dbPath });
+export const openConfiguredDatabase = (config: Config) => openDatabase(config.DATABASE_URL ? { url: config.DATABASE_URL, schema: config.DATABASE_SCHEMA } : { file: config.dbPath });
 
 export function createContext(config: Config, handle: DbHandle) {
   const { db } = handle;

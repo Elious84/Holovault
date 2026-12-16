@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import SQLite from 'better-sqlite3';
-import { Kysely, PostgresDialect, SqliteDialect, sql, type Dialect } from 'kysely';
+import { CompiledQuery, Kysely, PostgresDialect, SqliteDialect, sql, type Dialect } from 'kysely';
 import pg from 'pg';
 import type { Database } from './schema.ts';
 import { logger } from '../logger.ts';
@@ -28,8 +28,10 @@ pg.types.setTypeParser(20, (v) => Number(v));
 pg.types.setTypeParser(1700, (v) => Number(v));
 
 /** Ouvre la base indiquée par la configuration et applique les migrations manquantes. */
-export async function openDatabase(target: { url?: string; file?: string }): Promise<DbHandle> {
+export async function openDatabase(target: { url?: string; schema?: string; file?: string }): Promise<DbHandle> {
   if (target.url) {
+    const schema = target.schema;
+    if (schema && !/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error('DATABASE_SCHEMA invalide');
     const pool = new pg.Pool({
       connectionString: target.url,
       max: 5,
@@ -38,7 +40,13 @@ export async function openDatabase(target: { url?: string; file?: string }): Pro
       // Supabase impose TLS ; le certificat du pooler n'est pas signé par une autorité publique
       ssl: /localhost|127\.0\.0\.1/.test(target.url) ? undefined : { rejectUnauthorized: false },
     });
-    return openWithDialect(new PostgresDialect({ pool }), 'postgres');
+    // Schéma dédié : toutes les tables HoloVault y vivent (créé à l'avance, voir docs/10-deploiement.md)
+    const onCreateConnection = schema
+      ? async (c: { executeQuery: (q: CompiledQuery) => Promise<unknown> }) => {
+          await c.executeQuery(CompiledQuery.raw(`SET search_path TO ${schema}`));
+        }
+      : undefined;
+    return openWithDialect(new PostgresDialect({ pool, onCreateConnection }), 'postgres');
   }
   const file = target.file ?? ':memory:';
   if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });

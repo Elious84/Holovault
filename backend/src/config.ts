@@ -32,6 +32,12 @@ const schema = z.object({
   SQLITE_FILE: z.string().default('holovault.sqlite'),
   // PostgreSQL (Supabase, chaîne « Session pooler ») : remplace SQLite quand il est défini
   DATABASE_URL: z.string().optional().transform((v) => v || undefined),
+  // Schéma PostgreSQL dédié (base partagée avec un autre projet Supabase), ex. « holovault »
+  DATABASE_SCHEMA: z
+    .string()
+    .regex(/^[a-z_][a-z0-9_]*$/, 'nom de schéma invalide')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   // Nombre de proxys devant le serveur (Render + Netlify = 2) pour lire la vraie adresse IP du visiteur
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   FRONTEND_DIST: z.string().default(path.join(BACKEND_DIR, '..', 'frontend', 'dist')),
