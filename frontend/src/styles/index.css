@@ -1,0 +1,190 @@
+@import 'tailwindcss';
+@import '@fontsource/lilita-one/400.css';
+@import '@fontsource-variable/outfit';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/700.css';
+
+/* ── Thème « nuit holographique » : bleu nuit, jaune électrique, rouge Poké Ball ── */
+@theme {
+  --font-display: 'Lilita One', 'Outfit Variable', system-ui, sans-serif;
+  --font-sans: 'Outfit Variable', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-night: #080b22;
+  --color-night-2: #0f1437;
+  --color-panel: rgb(22 28 74 / 0.62);
+  --color-panel-solid: #141a46;
+  --color-line: rgb(160 175 255 / 0.14);
+  --color-line-2: rgb(160 175 255 / 0.26);
+  --color-ink: #eef1ff;
+  --color-muted: #9aa3d6;
+  --color-dim: #6c74a8;
+  --color-volt: #ffd23f;
+  --color-volt-2: #ffb800;
+  --color-ball: #ff4655;
+  --color-sky: #4f8cff;
+  --color-cyan: #38e1ff;
+  --color-up: #2ee59d;
+  --color-down: #ff5c6c;
+  --color-ember: #ff8a3d;
+  --color-violet: #a77bff;
+
+  --color-s-strong: #2ee59d;
+  --color-s-buy: #38e1ff;
+  --color-s-watch: #ffd23f;
+  --color-s-hot: #ff8a3d;
+  --color-s-avoid: #8790c4;
+
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.5s var(--ease-spring) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply min-h-screen bg-night font-sans text-ink antialiased;
+    background:
+      radial-gradient(1200px 700px at 85% -10%, #22195f 0%, transparent 60%),
+      radial-gradient(900px 600px at -10% 15%, #0d2a63 0%, transparent 60%),
+      var(--color-night);
+    background-attachment: fixed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-volt);
+    outline-offset: 3px;
+    border-radius: 8px;
+  }
+  ::selection {
+    background: rgb(255 210 63 / 0.35);
+  }
+  input[type='number']::-webkit-inner-spin-button {
+    opacity: 0.4;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-line bg-panel backdrop-blur-md;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .skeleton {
+    background:
+      linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.06) 50%, transparent 70%),
+      linear-gradient(145deg, #1c2260, #121640);
+    background-size: 200% 100%, auto;
+    animation: var(--animate-shimmer);
+  }
+
+  /* Carte holographique : inclinaison 3D + reflet qui suit le pointeur */
+  .holo {
+    --mx: 50%;
+    --my: 50%;
+    --rx: 0deg;
+    --ry: 0deg;
+    --o: 0;
+    position: relative;
+    aspect-ratio: 63 / 88;
+    border-radius: 4.5% / 3.3%;
+    perspective: 900px;
+  }
+  .holo-inner {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform 0.5s var(--ease-spring), box-shadow 0.4s;
+    box-shadow: 0 14px 30px -12px rgb(0 0 0 / 0.8);
+    background: linear-gradient(145deg, #232a66, #121640);
+  }
+  .holo[data-tilting='true'] .holo-inner {
+    transition: transform 0.08s linear, box-shadow 0.4s;
+  }
+  .holo-inner::before,
+  .holo-inner::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: var(--o);
+    transition: opacity 0.4s;
+  }
+  .holo-inner::before {
+    background: repeating-linear-gradient(115deg, #ff5e7e 0%, #ffd23f 6%, #5effc2 12%, #38e1ff 18%, #a77bff 24%, #ff5e7e 30%);
+    background-size: 250% 250%;
+    background-position: var(--mx) var(--my);
+    mix-blend-mode: color-dodge;
+    filter: saturate(1.2) brightness(0.55) contrast(1.4);
+  }
+  .holo-inner::after {
+    background: radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / 0.55), transparent 45%);
+    mix-blend-mode: overlay;
+  }
+  .holo:hover .holo-inner {
+    box-shadow: 0 30px 50px -18px rgb(0 0 0 / 0.9), 0 0 40px -10px var(--glow, rgb(255 210 63 / 0.45));
+  }
+
+  .pokeball {
+    background: linear-gradient(to bottom, var(--color-ball) 0 46%, #111 46% 54%, #f4f4f8 54%);
+    box-shadow: inset -3px -4px 0 rgb(0 0 0 / 0.18), 0 0 0 2px #111;
+    border-radius: 9999px;
+    position: relative;
+  }
+  .pokeball::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 34%;
+    height: 34%;
+    transform: translate(-50%, -50%);
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow: 0 0 0 3px #111;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

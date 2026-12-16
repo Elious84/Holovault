@@ -1,0 +1,43 @@
+# 06 — Indice, prévisions et score
+
+Tous les calculs utilisent exclusivement l'historique enregistré en base (relevés eBay.fr). Code : `backend/src/services/`, tests : `src/tests/forecast.test.ts`.
+
+## Indice HoloVault FR (`marketIndex.ts`)
+
+Indice chaîné, base 100 au premier jour : chaque jour, variation médiane des cartes cotées les deux jours (une carte sans nouveau relevé garde sa dernière valeur 7 jours au plus). Les entrées/sorties de cartes ne créent donc pas de sauts artificiels.
+
+## Prévisions 7 / 30 / 90 jours (`forecast.ts`)
+
+Modèle : marche aléatoire géométrique avec tendance amortie.
+
+1. **Tendance** : pente d'une régression pondérée du log-prix (poids à demi-vie de 45 jours).
+2. **Rétrécissement** : tant que l'historique est court, la tendance de la carte est rapprochée de celle du marché.
+3. **Amortissement** : la tendance s'atténue avec l'horizon (τ = 45 jours) — une hausse récente ne se prolonge pas indéfiniment.
+4. **Volatilité** : écart absolu médian (MAD) des variations de log-prix, ramené à un jour.
+5. **Scénarios** : baissier = 10e centile, neutre = médiane, haussier = 90e centile (fourchette à 80 %).
+6. **Confiance** : déduite de la longueur d'historique, du nombre d'offres et d'une **validation sur le passé** (le modèle est rejoué sur l'historique : erreur moyenne en % et taux de prix réels tombés dans la fourchette).
+
+### Données insuffisantes
+
+Aucun chiffre n'est produit (message explicite) si :
+
+- moins de 8 relevés quotidiens ;
+- historique couvrant moins de 14 j (horizon 7 j), 30 j (horizon 30 j) ou 90 j (horizon 90 j) ;
+- dernier relevé de plus de 14 jours.
+
+L'interface rappelle systématiquement qu'une prévision n'est pas une certitude ni un conseil financier.
+
+## Score d'investissement (`scoring.ts`)
+
+Score 0-100 sur six facteurs, tous issus du marché français :
+
+| Facteur | Poids | Mesure |
+| --- | --- | --- |
+| Dynamique | 25 % | Variations 7 j et 30 j de la médiane |
+| Liquidité | 20 % | Nombre d'offres et dispersion des prix (écart interquartile) |
+| Rareté | 17 % | Rareté officielle FR |
+| Attrait | 16 % | Pokémon / dresseurs les plus recherchés (noms français) |
+| Maturité | 13 % | Âge de l'extension (fin de réimpression) |
+| Prix | 9 % | Niveau de prix (ni trop bas pour être un placement, ni trop haut pour être liquide) |
+
+Signaux : **Achat fort**, **Achat**, **À surveiller**, **Surchauffe** (hausse brutale récente), **Éviter**, **Sans cote FR**. Chaque fiche affiche le détail des facteurs et les raisons.

@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Les tests utilisent de faux serveurs eBay/TCGdex et une base SQLite en mémoire :
+      # aucun appel réseau réel, aucune clé nécessaire.
+      - name: Backend — install, typecheck & tests
+        run: |
+          cd backend
+          npm ci
+          npm run typecheck
+          npm test
+          # mêmes tests sur PostgreSQL embarqué (comme Supabase en ligne)
+          TEST_DB=postgres npm test
+
+      - name: Frontend — tests, lint & build
+        run: |
+          cd frontend
+          npm ci
+          npm test
+          npm run lint
+          npm run build

@@ -1,0 +1,193 @@
+// Relevé des prix du marché français (eBay.fr) : quota journalier, priorités, coupe-circuit.
+// En cas d'échec, rien n'est effacé : les derniers relevés valides restent servis.
+import type { Card, Segment } from '../db/schema.ts';
+import { SEGMENTS } from '../db/schema.ts';
+import { findLanguageAspect, type EbayClient, type LanguageAspect } from '../providers/ebay.ts';
+import { buildQuery, parseListings, priceStats, type ParsedListing } from '../providers/ebayParse.ts';
+import { HttpError, pool } from '../providers/http.ts';
+import type { CardsRepo } from '../repos/cardsRepo.ts';
+import type { PricesRepo, SnapshotInput } from '../repos/pricesRepo.ts';
+import type { ProvidersRepo } from '../repos/providersRepo.ts';
+import type { Config } from '../config.ts';
+import { logger } from '../logger.ts';
+
+const log = logger('prix');
+export const PROVIDER = 'ebay_fr';
+const CALLS_PER_CARD = 1.1; // marge pour les nouvelles tentatives
+const SAMPLE_PER_SEGMENT = 6;
+
+export interface PriceRefreshDeps {
+  ebay: EbayClient | null;
+  cards: CardsRepo;
+  prices: PricesRepo;
+  providers: ProvidersRepo;
+  config: Pick<Config, 'EBAY_DAILY_CALL_BUDGET' | 'MAX_CARDS_PER_CYCLE' | 'MARKET_REFRESH_MINUTES' | 'WATCHED_MIN_AGE_MINUTES' | 'BACKFILL_PER_CYCLE' | 'ON_DEMAND_PER_HOUR'>;
+  now?: () => Date;
+}
+
+export type CycleResult =
+  | { status: 'skipped'; reason: 'ebay_non_configure' | 'pause' | 'quota' | 'rien_a_faire'; until?: string | null }
+  | { status: 'ok' | 'partial' | 'error'; refreshed: number; failed: number; calls: number; error?: string };
+
+/** Nombre de cartes à relever ce cycle pour répartir le quota restant jusqu'à minuit (UTC). */
+export function cardsForThisCycle(now: Date, callsUsed: number, budget: number, cycleMinutes: number, maxPerCycle: number) {
+  const remaining = budget - callsUsed;
+  if (remaining <= 0) return 0;
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const cyclesLeft = Math.max(1, Math.ceil((midnight - now.getTime()) / (cycleMinutes * 6e4)));
+  return Math.max(0, Math.min(maxPerCycle, Math.floor(remaining / cyclesLeft / CALLS_PER_CARD)));
+}
+
+/** Premier passage : cartes jamais relevées, en gardant 25 % du quota du jour pour le suivi régulier. */
+export function backfillForThisCycle(unchecked: number, callsUsed: number, budget: number, perCycle: number) {
+  const spare = budget * 0.75 - callsUsed;
+  return Math.max(0, Math.min(perCycle, unchecked, Math.floor(spare / CALLS_PER_CARD)));
+}
+
+export function createPriceRefresh({ ebay, cards, prices, providers, config, now = () => new Date() }: PriceRefreshDeps) {
+  let callsThisCycle = 0;
+  let aspectCache: LanguageAspect | null = null;
+  const inFlight = new Map<string, Promise<unknown>>();
+  const onDemandLog: number[] = [];
+
+  async function languageAspect(): Promise<LanguageAspect | null> {
+    if (aspectCache) return aspectCache;
+    const raw = await providers.getMeta(PROVIDER, 'language_aspect');
+    aspectCache = raw ? (JSON.parse(raw) as LanguageAspect) : null;
+    return aspectCache;
+  }
+
+  async function refreshCard(card: Card) {
+    if (!ebay) throw new Error('eBay non configuré');
+    const set = await cards.getSet(card.set_id);
+    const query = { name: card.name, localId: card.local_id, setTotal: set?.card_count_official ?? null };
+    let lang = await languageAspect();
+    let result = await ebay.search(buildQuery(query), lang);
+    if (!lang) {
+      // Découverte de l'aspect « Langue » d'eBay.fr, mémorisée pour les relevés suivants
+      const found = findLanguageAspect(result.aspects);
+      if (found && !aspectCache) {
+        aspectCache = found;
+        await providers.setMeta(PROVIDER, 'language_aspect', JSON.stringify(found));
+        log.info(`aspect de langue eBay détecté : ${found.name} = ${found.value}`);
+        lang = found;
+        result = await ebay.search(buildQuery(query), lang);
+      }
+    }
+    const listings = parseListings(result.items, query, Boolean(lang));
+    const capturedAt = now().toISOString();
+    const bySeg = new Map<Segment, ParsedListing[]>();
+    for (const l of listings) for (const s of l.segments) bySeg.set(s, [...(bySeg.get(s) ?? []), l]);
+    const stats: SnapshotInput[] = [];
+    for (const seg of SEGMENTS) {
+      const ls = bySeg.get(seg) ?? [];
+      if (!ls.length && seg !== 'raw') continue; // l'absence d'annonce non gradée est un relevé utile (offre nulle)
+      stats.push({ segment: seg, offers_total: seg === 'raw' ? result.total : null, ...priceStats(ls.map((l) => l.price)) });
+    }
+    const sample = SEGMENTS.flatMap((seg) =>
+      listings
+        .filter((l) => l.segment === seg)
+        .sort((a, b) => a.price - b.price)
+        .slice(0, SAMPLE_PER_SEGMENT)
+        .map((l) => ({ item_id: l.itemId, segment: seg, title: l.title, price: l.price, currency: l.currency, url: l.url, condition: l.condition, grade: l.grade })),
+    );
+    await prices.saveRefresh(card.id, capturedAt, lang ? 'aspect' : 'title', stats, sample);
+    const status = listings.length ? 'ok' : 'no_listings';
+    await cards.markChecked(card.id, status, capturedAt);
+    return { listings: listings.length, status };
+  }
+
+  async function onError(e: unknown) {
+    const err = e as Error;
+    const at = now().getTime();
+    if (e instanceof HttpError && (e.status === 401 || e.status === 403)) {
+      await providers.failure(PROVIDER, `identifiants eBay refusés (HTTP ${e.status}) : vérifiez EBAY_CLIENT_ID / EBAY_CLIENT_SECRET`, new Date(at + 3600e3).toISOString());
+      return 'stop';
+    }
+    if (e instanceof HttpError && e.status === 429) {
+      await providers.failure(PROVIDER, 'quota eBay atteint (HTTP 429)', new Date(at + 1800e3).toISOString());
+      return 'stop';
+    }
+    const n = await providers.failure(PROVIDER, err.message, null);
+    if (n >= 5) {
+      await providers.pause(PROVIDER, new Date(at + 900e3).toISOString());
+      return 'stop';
+    }
+    return 'continue';
+  }
+
+  return {
+    refreshCard,
+
+    /** Relève une carte jamais relevée dès qu'on l'ouvre (limité par heure et par quota). Renvoie la promesse ou null. */
+    async requestCard(card: Card): Promise<{ done: Promise<unknown> } | null> {
+      if (!ebay || card.price_checked_at) return null;
+      const existing = inFlight.get(card.id);
+      if (existing) return { done: existing };
+      const t = now().getTime();
+      while (onDemandLog.length && onDemandLog[0]! < t - 3600e3) onDemandLog.shift();
+      if (onDemandLog.length >= config.ON_DEMAND_PER_HOUR) return null;
+      const st = await providers.status(PROVIDER);
+      if (st?.paused_until && st.paused_until > now().toISOString()) return null;
+      const usage = await providers.usageToday(PROVIDER);
+      if (usage.calls >= config.EBAY_DAILY_CALL_BUDGET * 0.9) return null;
+      onDemandLog.push(t);
+      const p = refreshCard(card)
+        .then(() => providers.success(PROVIDER))
+        .catch(async (e) => {
+          log.warn(`relevé à la demande ${card.id} en échec`, e);
+          await cards.markChecked(card.id, 'error', now().toISOString()).catch(() => {});
+          await onError(e);
+        })
+        .finally(() => inFlight.delete(card.id));
+      inFlight.set(card.id, p);
+      return { done: p };
+    },
+
+    isRefreshing: (id: string) => inFlight.has(id),
+
+    async runCycle(): Promise<CycleResult> {
+      if (!ebay) return { status: 'skipped', reason: 'ebay_non_configure' };
+      const st = await providers.status(PROVIDER);
+      if (st?.paused_until && st.paused_until > now().toISOString()) return { status: 'skipped', reason: 'pause', until: st.paused_until };
+      const usage = await providers.usageToday(PROVIDER);
+      const spread = cardsForThisCycle(now(), usage.calls, config.EBAY_DAILY_CALL_BUDGET, config.MARKET_REFRESH_MINUTES, config.MAX_CARDS_PER_CYCLE);
+      const unchecked = config.BACKFILL_PER_CYCLE ? await cards.countUnchecked() : 0;
+      const n = Math.max(spread, backfillForThisCycle(unchecked, usage.calls, config.EBAY_DAILY_CALL_BUDGET, config.BACKFILL_PER_CYCLE));
+      if (n === 0) return { status: 'skipped', reason: 'quota' };
+      const watchedAge = new Date(now().getTime() - config.WATCHED_MIN_AGE_MINUTES * 6e4).toISOString();
+      const todo = await cards.pickForPriceRefresh(n, watchedAge);
+      if (!todo.length) return { status: 'skipped', reason: 'rien_a_faire' };
+      const jobId = await providers.startJob('market');
+      callsThisCycle = 0;
+      let stop = false;
+      let refreshed = 0;
+      let failed = 0;
+      let lastError: string | undefined;
+      await pool(todo, 3, async (card) => {
+        if (stop) return;
+        try {
+          await refreshCard(card);
+          refreshed++;
+          await providers.success(PROVIDER);
+        } catch (e) {
+          failed++;
+          lastError = (e as Error).message;
+          log.warn(`relevé ${card.id} en échec`, e);
+          await cards.markChecked(card.id, 'error', now().toISOString()).catch(() => {});
+          if ((await onError(e)) === 'stop') stop = true;
+        }
+      });
+      const status = failed === 0 ? 'ok' : refreshed ? 'partial' : 'error';
+      await providers.finishJob(jobId, status, { refreshed, failed, calls: callsThisCycle, error: lastError });
+      return { status, refreshed, failed, calls: callsThisCycle, error: lastError };
+    },
+
+    /** À brancher sur EbayClient.onCall : chaque requête envoyée est comptée dans le quota du jour. */
+    countCall() {
+      callsThisCycle++;
+      providers.countCall(PROVIDER).catch((e) => log.error('comptage quota', e));
+    },
+  };
+}
+export type PriceRefresh = ReturnType<typeof createPriceRefresh>;

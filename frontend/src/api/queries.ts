@@ -1,0 +1,137 @@
+// Requêtes et mutations (TanStack Query) : cache, chargement, erreurs et rafraîchissement centralisés.
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, qs } from './client';
+import type { CardDetail, CardRow, CompareSeries, Forecast, HistoryPoint, IndexPoint, Meta, Overview, Period, Segment, Status, User, WatchItem } from './types';
+
+/** Clés « marché » : invalidées à chaque cycle de relevé, sans toucher au compte ni à la collection. */
+export const MARKET_KEYS = ['overview', 'cards', 'card', 'history', 'forecast', 'index', 'compare', 'meta', 'watchlist'] as const;
+
+export interface CardFilters {
+  q?: string;
+  rarity?: string;
+  set?: string;
+  type?: string;
+  signal?: string;
+  min?: number;
+  max?: number;
+  priced?: '0' | '1';
+  sort?: string;
+  limit?: number;
+  offset?: number;
+  ids?: string;
+}
+
+export const useStatus = () => useQuery({ queryKey: ['status'], queryFn: () => api<Status>('/api/status'), refetchInterval: 60_000 });
+export const useMeta = () => useQuery({ queryKey: ['meta'], queryFn: () => api<Meta>('/api/meta'), staleTime: 10 * 60_000 });
+export const useOverview = (movers: '24h' | '7d' | '30d') =>
+  useQuery({ queryKey: ['overview', movers], queryFn: () => api<Overview>(`/api/market/overview${qs({ movers })}`), placeholderData: keepPreviousData });
+export const useMarketIndex = (period: Period) =>
+  useQuery({ queryKey: ['index', period], queryFn: () => api<{ points: IndexPoint[] }>(`/api/market/index${qs({ period })}`), placeholderData: keepPreviousData });
+export const useCards = (f: CardFilters, enabled = true) =>
+  useQuery({
+    queryKey: ['cards', f],
+    queryFn: () => api<{ total: number; items: CardRow[] }>(`/api/cards${qs({ ...f })}`),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+export const useCard = (id: string) =>
+  useQuery({
+    queryKey: ['card', id],
+    queryFn: () => api<CardDetail>(`/api/cards/${encodeURIComponent(id)}`),
+    // Relevé à la demande en cours : on revient chercher le résultat (secours si le flux temps réel est coupé)
+    refetchInterval: (q) => (q.state.data?.refreshing ? 2500 : false),
+  });
+export const useHistory = (id: string, segment: Segment, period: Period) =>
+  useQuery({
+    queryKey: ['history', id, segment, period],
+    queryFn: () => api<{ points: HistoryPoint[] }>(`/api/cards/${encodeURIComponent(id)}/history${qs({ segment, period })}`),
+    placeholderData: keepPreviousData,
+  });
+export const useForecast = (id: string, segment: Segment) =>
+  useQuery({ queryKey: ['forecast', id, segment], queryFn: () => api<Forecast>(`/api/cards/${encodeURIComponent(id)}/forecast${qs({ segment })}`) });
+export const useCompare = (ids: string[], period: Period) =>
+  useQuery({
+    queryKey: ['compare', ids, period],
+    queryFn: () => api<{ series: CompareSeries[] }>(`/api/compare${qs({ ids: ids.join(','), period })}`),
+    enabled: ids.length > 0,
+    placeholderData: keepPreviousData,
+  });
+export const useSearch = (q: string) =>
+  useQuery({
+    queryKey: ['search', q],
+    queryFn: ({ signal }) =>
+      api<{ local: CardRow[]; remote: { id: string; name: string; localId: string; image: string | null }[]; remoteError: string | null }>(`/api/search${qs({ q })}`, { signal }),
+    enabled: q.trim().length >= 2,
+    staleTime: 60_000,
+  });
+
+// ── Compte
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api<{ user: User | null }>('/api/auth/me'), staleTime: Infinity });
+
+export function useAuthMutations() {
+  const qc = useQueryClient();
+  const onAuth = (d: { user: User }) => {
+    qc.setQueryData(['me'], { user: d.user });
+    qc.invalidateQueries({ queryKey: ['watchlist'] });
+    qc.invalidateQueries({ queryKey: ['card'] });
+  };
+  return {
+    login: useMutation({ mutationFn: (b: { email: string; password: string }) => api<{ user: User }>('/api/auth/login', { method: 'POST', body: b }), onSuccess: onAuth }),
+    register: useMutation({
+      mutationFn: (b: { email: string; password: string; displayName: string }) => api<{ user: User }>('/api/auth/register', { method: 'POST', body: b }),
+      onSuccess: onAuth,
+    }),
+    logout: useMutation({
+      mutationFn: () => api('/api/auth/logout', { method: 'POST', body: {} }),
+      onSuccess: () => {
+        qc.setQueryData(['me'], { user: null });
+        qc.removeQueries({ queryKey: ['watchlist'] });
+        qc.invalidateQueries({ queryKey: ['card'] });
+      },
+    }),
+    updateProfile: useMutation({
+      mutationFn: (b: { displayName?: string; email?: string; currentPassword?: string }) => api<{ user: User }>('/api/me', { method: 'PATCH', body: b }),
+      onSuccess: (d) => qc.setQueryData(['me'], { user: d.user }),
+    }),
+    changePassword: useMutation({ mutationFn: (b: { currentPassword: string; newPassword: string }) => api('/api/me/password', { method: 'POST', body: b }) }),
+    deleteAccount: useMutation({
+      mutationFn: (b: { password: string }) => api('/api/me', { method: 'DELETE', body: b }),
+      onSuccess: () => {
+        qc.setQueryData(['me'], { user: null });
+        qc.removeQueries({ queryKey: ['watchlist'] });
+      },
+    }),
+  };
+}
+
+// ── Collection
+export interface WatchEntry extends WatchItem {
+  card: CardRow | null;
+  segmentPrice: CardRow['price'];
+}
+export const useWatchlist = (enabled: boolean) =>
+  useQuery({ queryKey: ['watchlist'], queryFn: () => api<{ items: WatchEntry[] }>('/api/me/watchlist'), enabled });
+
+export interface WatchPatch {
+  segment?: Segment;
+  buyPrice?: number | null;
+  quantity?: number;
+  alertBelow?: number | null;
+  note?: string | null;
+}
+export function useWatchMutations() {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['watchlist'] });
+    qc.invalidateQueries({ queryKey: ['card'] });
+  };
+  return {
+    save: useMutation({ mutationFn: ({ id, patch }: { id: string; patch: WatchPatch }) => api(`/api/me/watchlist/${encodeURIComponent(id)}`, { method: 'PUT', body: patch }), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: string) => api(`/api/me/watchlist/${encodeURIComponent(id)}`, { method: 'DELETE' }), onSuccess: done }),
+    importV1: useMutation({
+      mutationFn: (items: { id: string; buy?: number | null; qty?: number; alert?: number | null }[]) =>
+        api<{ imported: number; failed: string[] }>('/api/me/watchlist/import', { method: 'POST', body: { items } }),
+      onSuccess: done,
+    }),
+  };
+}

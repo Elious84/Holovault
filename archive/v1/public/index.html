@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HoloVault — Tracker d'investissement cartes Pokémon</title>
+  <meta name="description" content="Suivez les prix des cartes Pokémon sur Cardmarket, TCGplayer et eBay, et repérez les meilleurs investissements." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="HoloVault accueil">
+      <span class="ball" aria-hidden="true"><span></span></span>
+      <span class="brand-name">Holo<span>Vault</span></span>
+    </a>
+    <nav class="tabs" aria-label="Navigation principale">
+      <a href="#/" data-route="home">Radar</a>
+      <a href="#/explore" data-route="explore">Explorer</a>
+      <a href="#/watchlist" data-route="watchlist">Ma Collection <span class="pill" id="wl-count">0</span></a>
+      <a href="#/method" data-route="method">Méthode</a>
+    </nav>
+    <button class="search-trigger" id="open-search" aria-label="Rechercher une carte">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+      <span>Rechercher une carte…</span>
+      <kbd>/</kbd>
+    </button>
+  </header>
+
+  <div class="sync" id="sync" hidden>
+    <div class="sync-inner">
+      <span class="mini-ball spin"></span>
+      <span id="sync-text">Synchronisation des marchés…</span>
+      <div class="sync-bar"><i id="sync-bar"></i></div>
+    </div>
+  </div>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="foot">
+    <p>Données : <b>Cardmarket</b> &amp; <b>TCGplayer</b> via TCGdex · taux de change BCE · eBay (API Browse, optionnel).</p>
+    <p class="muted">HoloVault est un projet de fan non officiel, sans lien avec The Pokémon Company, Nintendo, Cardmarket ou eBay. Le score n'est pas un conseil financier.</p>
+  </footer>
+
+  <!-- Card detail -->
+  <dialog id="detail" class="detail" aria-label="Détail de la carte"></dialog>
+
+  <!-- Search palette -->
+  <dialog id="palette" class="palette" aria-label="Recherche">
+    <div class="palette-box">
+      <div class="palette-input">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+        <input id="palette-q" type="search" placeholder="Dracaufeu, Umbreon, Pikachu… (noms anglais)" autocomplete="off" />
+        <kbd>Esc</kbd>
+      </div>
+      <div id="palette-results" class="palette-results"></div>
+    </div>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <template id="tpl-empty">
+    <div class="empty">
+      <div class="empty-ball"></div>
+      <h3></h3><p></p>
+    </div>
+  </template>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

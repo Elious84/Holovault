@@ -1,0 +1,11 @@
+{
+  "name": "holovault",
+  "version": "1.0.0",
+  "description": "Tracker de prix et d'investissement pour cartes Pokémon (Cardmarket, TCGplayer, eBay)",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --watch --env-file-if-exists=.env server/index.js"
+  },
+  "engines": { "node": ">=20.6" }
+}

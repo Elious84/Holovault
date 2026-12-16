@@ -1,0 +1,42 @@
+# Render (Blueprint) — API HoloVault. Le relevé des prix tourne dans GitHub Actions (.github/workflows/collect.yml) :
+# ce service gratuit peut s'endormir sans trou dans l'historique.
+# Les variables « sync: false » sont secrètes : Render les demande à la création (jamais dans le dépôt).
+services:
+  - type: web
+    name: holovault
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      # Adresse publique du site (Netlify) : seules ses requêtes peuvent modifier des données
+      - key: APP_ORIGIN
+        value: https://holovault-fr.netlify.app
+      # Visiteur → Netlify → Render → serveur
+      - key: TRUST_PROXY
+        value: "2"
+      # Le planificateur interne est remplacé par GitHub Actions ; le relevé à la demande reste actif
+      - key: SCHEDULER_ENABLED
+        value: "false"
+      - key: MARKET_REFRESH_MINUTES
+        value: "15"
+      - key: IMAGE_PREFETCH
+        value: "false"
+      - key: IMAGE_CACHE_MAX_MB
+        value: "300"
+      - key: DATABASE_URL
+        sync: false
+      - key: EBAY_CLIENT_ID
+        sync: false
+      - key: EBAY_CLIENT_SECRET
+        sync: false

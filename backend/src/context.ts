@@ -1,0 +1,74 @@
+// Assemblage des dépendances (dépôts, fournisseurs, services). Un seul endroit à modifier pour
+// changer de base de données ou de fournisseur ; les tests construisent leur propre contexte.
+import path from 'node:path';
+import type { Config } from './config.ts';
+import { openDatabase, type DbHandle } from './db/index.ts';
+import { EbayClient } from './providers/ebay.ts';
+import { TcgdexClient } from './providers/tcgdex.ts';
+import { cardsRepo } from './repos/cardsRepo.ts';
+import { marketRepo } from './repos/marketRepo.ts';
+import { pricesRepo } from './repos/pricesRepo.ts';
+import { providersRepo } from './repos/providersRepo.ts';
+import { usersRepo } from './repos/usersRepo.ts';
+import { watchlistRepo } from './repos/watchlistRepo.ts';
+import { createCatalogSync } from './services/catalogSync.ts';
+import { createEventBus } from './services/events.ts';
+import { createImageCache } from './services/imageCache.ts';
+import { createMarketView } from './services/marketView.ts';
+import { createPriceRefresh } from './services/priceRefresh.ts';
+import { createScheduler } from './services/scheduler.ts';
+import { createSessions } from './auth/sessions.ts';
+
+/** Base de la configuration : Supabase/PostgreSQL si DATABASE_URL, sinon le fichier SQLite local. */
+export const openConfiguredDatabase = (config: Config) => openDatabase(config.DATABASE_URL ? { url: config.DATABASE_URL } : { file: config.dbPath });
+
+export function createContext(config: Config, handle: DbHandle) {
+  const { db } = handle;
+  const repos = {
+    cards: cardsRepo(db),
+    prices: pricesRepo(db),
+    providers: providersRepo(db),
+    users: usersRepo(db),
+    watchlist: watchlistRepo(db),
+    market: marketRepo(db),
+  };
+  const tcgdex = new TcgdexClient(config.TCGDEX_API_BASE);
+
+  // Le compteur de quota est branché après la création du service de relevé
+  let onEbayCall = () => {};
+  const ebay = config.ebayConfigured
+    ? new EbayClient({
+        clientId: config.EBAY_CLIENT_ID as string,
+        clientSecret: config.EBAY_CLIENT_SECRET as string,
+        apiBase: config.EBAY_API_BASE,
+        categoryId: config.EBAY_CATEGORY_ID,
+        onCall: () => onEbayCall(),
+      })
+    : null;
+
+  const priceRefresh = createPriceRefresh({ ebay, cards: repos.cards, prices: repos.prices, providers: repos.providers, config });
+  onEbayCall = () => priceRefresh.countCall();
+
+  const catalog = createCatalogSync({ tcgdex, cards: repos.cards, providers: repos.providers, rarities: config.RARITIES });
+  const view = createMarketView(repos.cards, repos.prices);
+  const events = createEventBus();
+  const images = createImageCache(path.join(config.DATA_DIR, 'images'), config.IMAGE_CACHE_MAX_MB);
+  const sessions = createSessions(repos.users, { days: config.SESSION_DAYS, secure: config.NODE_ENV === 'production' });
+
+  const scheduler = createScheduler({
+    config,
+    catalog,
+    priceRefresh,
+    view,
+    events,
+    ...repos,
+    prefetchImages: async () => {
+      const rows = await view.rows();
+      const ranked = [...rows].sort((a, b) => (b.score.score ?? -1) - (a.score.score ?? -1));
+      await images.prefetch(ranked.filter((r) => r.image).map((r) => `${r.image}/low.webp`));
+    },
+  });
+
+  return { config, db, handle, repos, tcgdex, ebay, priceRefresh, catalog, view, events, images, sessions, scheduler };
+}
+export type AppContext = ReturnType<typeof createContext>;

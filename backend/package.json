@@ -1,0 +1,41 @@
+{
+  "name": "holovault-backend",
+  "version": "2.0.0",
+  "main": "src/server.ts",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --import tsx src/server.ts",
+    "dev": "node --env-file-if-exists=.env --watch --import tsx src/server.ts",
+    "test": "node --import tsx --test --test-concurrency=1 src/tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node --env-file-if-exists=.env --import tsx src/db/migrate.ts",
+    "check:ebay": "node --env-file-if-exists=.env --import tsx src/scripts/checkEbay.ts",
+    "collect": "node --env-file-if-exists=.env --import tsx src/scripts/collect.ts"
+  },
+  "license": "UNLICENSED",
+  "description": "HoloVault backend — Node.js/Express, SQLite, marché français",
+  "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^8.3.1",
+    "kysely": "^0.28.20",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/node": "^20.19.43",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.19"
+  }
+}

@@ -1,0 +1,47 @@
+# 04 — Données du marché français
+
+## Règle
+
+HoloVault n'affiche **que** des cartes en français et des prix du marché français, en euros. Aucun prix n'est inventé, estimé ou converti : sans relevé exploitable, la carte est « Sans cote FR ».
+
+## Sources
+
+| Donnée | Source | Pourquoi |
+| --- | --- | --- |
+| Catalogue, noms, extensions, numéros, raretés, visuels | TCGdex, langue `fr` | Base ouverte, noms et visuels officiels français |
+| Prix | eBay France — API officielle *Browse* | Seule source officielle accessible donnant des annonces françaises filtrables par langue de carte |
+
+### Sources écartées volontairement
+
+- **Cardmarket** (prix intégrés à TCGdex) : moyennes toutes langues confondues — la même valeur est renvoyée pour la version FR et EN. Le site bloque l'accès automatisé et son API est réservée aux vendeurs professionnels.
+- **TCGplayer / pokemontcg.io** : marché américain, en dollars.
+- **Ventes conclues eBay** (Marketplace Insights) : API réservée aux partenaires agréés par eBay. Chaque fiche propose un lien vers les ventes réussies eBay.fr pour vérification manuelle.
+
+## Requête eBay
+
+- Marketplace `EBAY_FR`, catégorie `183454` (cartes Pokémon à l'unité), annonces à **prix fixe**, **vendeurs situés en France**, prix en **EUR**, ≥ 1 €.
+- Mots-clés : `pokemon <nom FR sans tirets> <numéro>` (ex. `pokemon Dracaufeu ex 199`).
+- **Langue** : eBay propose un aspect « Langue : Français » ; HoloVault le détecte automatiquement au premier relevé (mémorisé en base) et demande à eBay de filtrer dessus. À défaut, la langue est déduite du titre et toute annonce mentionnant une autre langue (anglais, japonais, coréen, chinois, allemand, italien, espagnol…) est écartée.
+
+## Filtrage des annonces
+
+1. **Pertinence** : le titre doit contenir le nom français et le numéro de la carte ; une variante (ex : « Dracaufeu » vs « Dracaufeu-ex ») est rejetée.
+2. **Exclusions** : lots, proxies/fakes, cartes « custom », boosters/displays, classeurs, sleeves, cartes jumbo, etc.
+3. **État** : chaque annonce est rangée dans un segment :
+   - `raw` — non gradée (tous états)
+   - `raw_nm` — non gradée, quasi neuve (NM/mint/neuve dans le titre)
+   - `graded_10` — gradée 10 (PSA, PCA, CGC, BGS…)
+   - `graded_9` — gradée 9 ou 9,5
+   - `graded_other` — autres notes
+4. **Valeurs aberrantes** : à partir de 5 annonces, règle de Tukey sur les log-prix (écarte les prix délirants).
+
+## Statistiques enregistrées (par carte et par état)
+
+Nombre d'offres, minimum, 1er quartile, médiane, moyenne, 3e quartile, maximum, date du relevé, méthode de filtrage de la langue. Les variations 24 h / 7 j / 30 j / 1 an comparent la médiane actuelle à la médiane relevée à cette date (avec une tolérance), jamais à une valeur extrapolée.
+
+## Limites à connaître
+
+- Ce sont des **prix demandés** (annonces actives), pas des prix de vente. Ils sont en général un peu au-dessus du prix réellement payé.
+- Les frais de port ne sont pas inclus.
+- L'état non gradé est celui annoncé par le vendeur.
+- L'historique commence au premier relevé : courbes, variations et prévisions s'enrichissent avec le temps.

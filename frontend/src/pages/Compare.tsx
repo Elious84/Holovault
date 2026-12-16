@@ -1,0 +1,149 @@
+// Comparaison de l'évolution de 2 à 5 cartes (en € ou en base 100).
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useCards, useCompare } from '../api/queries';
+import type { Period } from '../api/types';
+import { Legend, TimeChart } from '../components/charts/TimeChart';
+import { Button, EmptyState, ErrorState, Panel, SectionHeader, Segmented, Skeleton } from '../components/ui/primitives';
+import { cardImage } from '../lib/images';
+import { eur, pct, priceLabel } from '../lib/format';
+import { PERIODS } from '../lib/labels';
+
+const COLORS = ['#ffd23f', '#38e1ff', '#ff5e7e', '#2ee59d', '#a77bff'];
+
+export default function Compare() {
+  const [params, setParams] = useSearchParams();
+  const ids = (params.get('ids') ?? '').split(',').filter(Boolean).slice(0, 5);
+  const [period, setPeriod] = useState<Period>('90d');
+  const [mode, setMode] = useState<'base100' | 'eur'>('base100');
+  const [q, setQ] = useState('');
+  const sugg = useCards({ q, limit: 8, sort: 'score' }, q.trim().length >= 2);
+  const cmp = useCompare(ids, period);
+
+  const setIds = (next: string[]) => {
+    const p = new URLSearchParams(params);
+    if (next.length) p.set('ids', next.join(','));
+    else p.delete('ids');
+    setParams(p, { replace: true });
+  };
+
+  const series = (cmp.data?.series ?? []).map((s, i) => ({
+    id: s.card.id,
+    label: s.card.name,
+    color: COLORS[i % COLORS.length] as string,
+    points: s.points.map((p) => ({ t: Date.parse(p.t), v: mode === 'base100' ? (p.base100 ?? 0) : p.v })),
+    dots: s.points.length < 30,
+  }));
+  const plotted = series.filter((s) => s.points.length > 0);
+
+  return (
+    <div className="animate-rise">
+      <SectionHeader icon="⚖️" title="Comparer des cartes" sub="Évolution de la médiane française (non gradée), jusqu'à 5 cartes." />
+      <Panel>
+        <div className="flex flex-wrap items-center gap-2">
+          {(cmp.data?.series ?? []).map((s, i) => (
+            <span key={s.card.id} className="flex items-center gap-2 rounded-full border border-line-2 bg-white/5 py-1 pr-1.5 pl-1 text-sm">
+              {s.card.image && <img src={cardImage(s.card.image) ?? ''} alt="" className="h-8 rounded" />}
+              <i className="size-2.5 rounded-full" style={{ background: COLORS[i] }} />
+              <Link to={`/carte/${encodeURIComponent(s.card.id)}`} className="font-semibold hover:underline">
+                {s.card.name}
+              </Link>
+              <span className="text-xs text-muted">{s.card.set.name}</span>
+              <button aria-label={`Retirer ${s.card.name}`} onClick={() => setIds(ids.filter((x) => x !== s.card.id))} className="grid size-6 place-items-center rounded-full hover:bg-ball/30">
+                ×
+              </button>
+            </span>
+          ))}
+          {ids.length < 5 && (
+            <div className="relative">
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="+ Ajouter une carte…" aria-label="Ajouter une carte à la comparaison" className="h-10 w-64 rounded-full border border-line bg-white/5 px-4 text-sm outline-none focus:border-volt" />
+              {q.trim().length >= 2 && sugg.data && (
+                <ul className="absolute top-12 left-0 z-30 w-80 overflow-hidden rounded-2xl border border-line-2 bg-panel-solid shadow-2xl">
+                  {sugg.data.items.filter((c) => !ids.includes(c.id)).map((c) => (
+                    <li key={c.id}>
+                      <button
+                        onClick={() => {
+                          setIds([...ids, c.id]);
+                          setQ('');
+                        }}
+                        className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-white/5"
+                      >
+                        {c.image ? <img src={cardImage(c.image) ?? ''} alt="" className="h-10 rounded" /> : <span className="h-10 w-7 rounded bg-white/5" />}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold">{c.name}</span>
+                          <span className="block truncate text-xs text-muted">
+                            {c.set.name} · {c.number}
+                          </span>
+                        </span>
+                        <span className={`tnum font-mono text-xs ${c.price?.median ? '' : 'text-dim'}`}>{priceLabel(c)}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {!sugg.data.items.length && <li className="px-3 py-3 text-sm text-muted">Aucune carte suivie ne correspond.</li>}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <Segmented label="Unité" value={mode} onChange={setMode} options={[{ id: 'base100', label: 'Base 100' }, { id: 'eur', label: 'En euros' }]} />
+          <Segmented label="Période" value={period} onChange={setPeriod} options={PERIODS} />
+        </div>
+
+        <div className="mt-5">
+          {!ids.length ? (
+            <EmptyState title="Choisis des cartes à comparer">Ajoute jusqu'à 5 cartes avec le champ ci-dessus. La base 100 compare les évolutions quel que soit le prix de départ.</EmptyState>
+          ) : cmp.isError ? (
+            <ErrorState error={cmp.error} retry={() => cmp.refetch()} />
+          ) : !cmp.data ? (
+            <Skeleton className="h-72" />
+          ) : plotted.length ? (
+            <>
+              <Legend items={plotted.map((s) => ({ label: s.label, color: s.color }))} />
+              <TimeChart ariaLabel="Comparaison de cartes" series={plotted} format={(v) => (mode === 'base100' ? v.toFixed(0) : eur(v, v >= 100 ? 0 : 2))} height={320} />
+              <div className="mt-5 -mx-2 overflow-x-auto">
+                <table className="w-full min-w-[480px] text-sm">
+                  <thead>
+                    <tr className="text-left text-[11px] tracking-wider text-muted uppercase">
+                      <th className="px-3 py-2">Carte</th>
+                      <th className="px-3 py-2 text-right">Début de période</th>
+                      <th className="px-3 py-2 text-right">Dernier prix</th>
+                      <th className="px-3 py-2 text-right">Évolution</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cmp.data.series.map((s, i) => {
+                      const a = s.points[0]?.v;
+                      const b = s.points[s.points.length - 1]?.v;
+                      return (
+                        <tr key={s.card.id} className="border-t border-line">
+                          <td className="px-3 py-2.5">
+                            <span className="mr-2 inline-block size-2.5 rounded-full" style={{ background: COLORS[i] }} />
+                            {s.card.name}
+                          </td>
+                          <td className="tnum px-3 py-2.5 text-right font-mono">{eur(a)}</td>
+                          <td className="tnum px-3 py-2.5 text-right font-mono">{eur(b)}</td>
+                          <td className="tnum px-3 py-2.5 text-right font-mono">{a && b && s.points.length > 1 ? pct(b / a - 1) : '—'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <EmptyState title="Pas encore d'historique sur cette période">Ces cartes n'ont pas encore de relevés de prix enregistrés.</EmptyState>
+          )}
+        </div>
+        {ids.length > 0 && (
+          <div className="mt-4 text-right">
+            <Button size="sm" variant="quiet" onClick={() => setIds([])}>
+              Tout retirer
+            </Button>
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}

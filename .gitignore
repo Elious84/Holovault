@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Données locales : base SQLite (comptes, historique des prix) et cache d'images
+backend/data/
+archive/v1/data/
+
+# Builds
+frontend/dist/
+*.tsbuildinfo
+
+.DS_Store
+*.log

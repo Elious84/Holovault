@@ -1,0 +1,42 @@
+# Netlify — interface HoloVault (frontend/). L'API et les images passent par Netlify vers Render :
+# même adresse pour le site et l'API, donc cookie de session « first-party » et aucune configuration CORS.
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+  # Pas de flux temps réel au travers du proxy : il empêcherait Render de s'endormir (suivi via /api/status)
+  VITE_REALTIME = "false"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://holovault.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/img"
+  to = "https://holovault.onrender.com/img"
+  status = 200
+  force = true
+
+# Application à page unique : toute autre adresse affiche l'interface
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Strict-Transport-Security = "max-age=31536000"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
