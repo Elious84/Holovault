@@ -151,6 +151,8 @@ export interface Job {
 }
 
 export interface Status {
+  /** Base de démonstration : historique simulé */
+  demo?: boolean;
   serverTime: string;
   refreshMinutes: number;
   nextMarketAt: string | null;

@@ -36,7 +36,8 @@ export function createContext(config: Config, handle: DbHandle) {
 
   // Le compteur de quota est branché après la création du service de relevé
   let onEbayCall = () => {};
-  const ebay = config.ebayConfigured
+  // En démonstration, aucun relevé réel ne doit se mêler à l'historique simulé
+  const ebay = config.ebayConfigured && !config.DEMO_MODE
     ? new EbayClient({
         clientId: config.EBAY_CLIENT_ID as string,
         clientSecret: config.EBAY_CLIENT_SECRET as string,

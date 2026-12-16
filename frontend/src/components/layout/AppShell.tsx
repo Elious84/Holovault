@@ -60,6 +60,18 @@ function AccountLink() {
   );
 }
 
+/** Démonstration : rappel permanent que les courbes passées sont simulées. */
+function DemoBanner() {
+  const s = useStatus().data;
+  if (!s?.demo) return null;
+  return (
+    <div role="note" className="border-b border-volt/40 bg-volt/15 px-4 py-2 text-center text-[13px] leading-snug text-ink">
+      <strong className="text-volt">Démonstration</strong> · prix actuels réels (eBay.fr, cartes en français), <strong>historique des 12 mois simulé</strong> pour
+      montrer les courbes et prévisions · compte démo : <span className="font-mono">demo@holovault.test</span> / <span className="font-mono">holovault-demo</span>
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
@@ -79,6 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#contenu" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-volt focus:px-3 focus:py-2 focus:text-[#1a1300]">
         Aller au contenu
       </a>
+      <DemoBanner />
       <header className="sticky top-0 z-40 border-b border-line bg-night/75 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex max-w-[1480px] items-center gap-4 px-4 py-3 md:gap-6 md:px-8">
           <Link to="/" className="group flex items-center gap-2.5" aria-label="HoloVault, accueil">

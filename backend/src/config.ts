@@ -42,6 +42,9 @@ const schema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   FRONTEND_DIST: z.string().default(path.join(BACKEND_DIR, '..', 'frontend', 'dist')),
 
+  // Démonstration (npm run demo) : base séparée, historique simulé, aucun appel eBay
+  DEMO_MODE: bool.default(false),
+
   // Planificateur
   SCHEDULER_ENABLED: bool.default(true),
   MARKET_REFRESH_MINUTES: z.coerce.number().min(1).max(1440).default(5),

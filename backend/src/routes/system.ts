@@ -33,13 +33,14 @@ export function systemRouter(ctx: AppContext) {
     const nextMarketAt =
       s.nextMarketAt ?? (lastMarket ? new Date(Math.max(Date.now(), Date.parse(lastMarket.started_at) + config.MARKET_REFRESH_MINUTES * 6e4)).toISOString() : null);
     res.json({
+      demo: config.DEMO_MODE,
       serverTime: new Date().toISOString(),
       refreshMinutes: config.MARKET_REFRESH_MINUTES,
       nextMarketAt,
       lastCycle,
       running: s.running,
       ebay: {
-        configured: config.ebayConfigured,
+        configured: config.ebayConfigured || config.DEMO_MODE,
         marketplace: 'EBAY_FR',
         languageFilter: lang ? { method: 'aspect', ...(JSON.parse(lang) as object) } : { method: 'title' },
         usageToday: usage,

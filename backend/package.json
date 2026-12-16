@@ -9,7 +9,11 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --env-file-if-exists=.env --import tsx src/db/migrate.ts",
     "check:ebay": "node --env-file-if-exists=.env --import tsx src/scripts/checkEbay.ts",
-    "collect": "node --env-file-if-exists=.env --import tsx src/scripts/collect.ts"
+    "collect": "node --env-file-if-exists=.env --import tsx src/scripts/collect.ts",
+    "demo:build": "node --env-file-if-exists=.env --import tsx src/scripts/demo.ts",
+    "demo": "npm run demo:build && SQLITE_FILE=holovault-demo.sqlite DEMO_MODE=true SCHEDULER_ENABLED=false PORT=4001 node --env-file-if-exists=.env --import tsx src/server.ts",
+    "demo:seed": "node --env-file-if-exists=.env --import tsx src/scripts/demoSeed.ts",
+    "demo:online": "node --import tsx src/scripts/demo.ts --reset --from-seed && DEMO_MODE=true SCHEDULER_ENABLED=false SQLITE_FILE=holovault-demo.sqlite node --import tsx src/server.ts"
   },
   "license": "UNLICENSED",
   "description": "HoloVault backend — Node.js/Express, SQLite, marché français",
