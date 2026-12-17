@@ -6,7 +6,7 @@ export interface EbayItemSummary {
  seller?: {feedbackScore?:number}; itemEndDate?:string;
   itemId: string;
   title: string;
-  price?: { value: string; currency: string };
+  price?: { value: string; currency: string; convertedFromCurrency?:string; convertedFromValue?:string };
   itemWebUrl?: string;
   condition?: string;
   conditionId?: string;
@@ -123,7 +123,7 @@ export function parseListings(items: EbayItemSummary[], q: CardQuery, languageFr
   const out: ParsedListing[] = [];
   const seen = new Set<string>();
   for (const it of items) {
-    if (!it.price || it.price.currency !== 'EUR') continue;
+    if (!it.price || it.price.convertedFromCurrency || it.price.convertedFromValue || it.price.currency !== 'EUR') continue;
     const price = Number(it.price.value);
     if (!Number.isFinite(price) || price <= 0) continue;
     if (it.itemLocation?.country && it.itemLocation.country !== 'FR') continue;

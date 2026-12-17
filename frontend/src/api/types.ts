@@ -66,6 +66,7 @@ export interface WatchItem {
 }
 
 export interface CardDetail {
+  priceSources: {id:string; label:string; unavailable:boolean; quotes:Pick<Price,"median"|"segment"|"capturedAt"|"offers">[]}[];
   card: CardRow;
   /** Relevé eBay lancé à l'ouverture de la fiche (carte jamais relevée) */
   refreshing?: boolean;

@@ -108,6 +108,12 @@ export default function CardPage() {
                 )}</span>
             </div>
             <SegmentTable detail={d} selected={segment} onSelect={setSegment} />
+            <h3 className="mt-5 font-bold">Prix demandés par source · {SEGMENTS[segment].label}</h3>
+            {d.priceSources.map(source=>{
+              const price=source.quotes.find(p=>p.segment===segment);
+              return <div key={source.id} className="flex flex-wrap gap-3 py-2 text-sm"><strong>{source.label}</strong>
+              {source.unavailable?<button className="text-volt" onClick={()=>q.refetch()}>Source indisponible · Réessayer</button>:price?<><b>{eur(price.median,2)}</b><span className="text-muted">{price.offers} offres · {dateTime(price.capturedAt)}</span></>:"Sans cote FR"}</div>;
+            })}
             <p className="mt-3 text-xs leading-relaxed text-dim">
               Source : {d.sources.prices ?? 'eBay.fr — aucun relevé pour le moment'}. Prix demandés hors frais de port, valeurs aberrantes écartées. Le grade et l'état sont lus sur
               l'annonce (état eBay et titre).

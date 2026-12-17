@@ -1,3 +1,4 @@
+import {compareSources,ebaySource} from "../services/sources.ts";
 // Cartes : liste filtrée, fiche détaillée, historique, prévision, comparaison, recherche.
 import { Router } from 'express';
 import { z } from 'zod';
@@ -123,6 +124,7 @@ export function cardsRouter(ctx: AppContext) {
       card: row,
       refreshing,
       segments: Object.fromEntries(SEGMENTS.map((s) => [s, toPrice(latest.find((p) => p.segment === s))])),
+      priceSources: await compareSources(id,[ebaySource(latest)]),
       listings: sample,
       watch: watch ?? null,
       links: {

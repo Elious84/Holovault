@@ -45,3 +45,9 @@ Nombre d'offres, minimum, 1er quartile, médiane, moyenne, 3e quartile, maximum,
 - Les frais de port ne sont pas inclus.
 - L'état non gradé est celui annoncé par le vendeur.
 - L'historique commence au premier relevé : courbes, variations et prévisions s'enrichissent avec le temps.
+
+## Comparaison par source
+
+Seul eBay.fr est branché. Les offres portant des marqueurs de conversion de devise sont écartées. Une fiche expose priceSources, avec une liste de médianes par état, datées séparément et accompagnées de leur effectif. Une panne est distinguée d’une absence de cote.
+
+Chaque nouveau fournisseur devra justifier les droits de diffusion, la langue française, le pays vendeur FR, le montant en euros sans conversion, la variante et l’état. Le contrat PriceSource lit les relevés via un adaptateur par fournisseur. Ajouter ce lecteur à compareSources sans écraser price_latest, dont la clé carte/état reste réservée à eBay. Garder des historiques séparés et ne pas agréger les médianes.
