@@ -53,6 +53,8 @@ test('API publique : liste, fiche, historique, prévision, marché', async () =>
   const detail = await call('GET', '/api/cards/sv03.5-199');
   assert.equal(detail.body.card.number, '199/165');
   assert.equal(detail.body.segments.graded_10.median, 900);
+  assert.equal((await call("GET","/api/opportunities?offers=3")).body.top[0].card.id,"sv03.5-199");
+  assert.equal((await call("GET","/api/opportunities?offers=-1")).status,400);
   const cmp = await call("GET","/api/compare?ids=sv03.5-199,sv03.5-200");
   assert.equal(cmp.body.series[0].segments.raw_nm.median,320);
   assert.equal(cmp.body.series[1].segments.graded_10,null);

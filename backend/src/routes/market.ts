@@ -1,3 +1,4 @@
+import { opportunities } from '../services/opportunities.ts';
 import { DEFAULT_DISCOUNT, freshSince } from '../services/deals.ts';
 import { SEGMENTS } from '../db/schema.ts';
 // Marché global : indicateurs, indice historique, plus fortes hausses/baisses, cartes les plus consultées.
@@ -16,6 +17,19 @@ const MIN_PRICE_MOVERS = 2;
 export function marketRouter(ctx: AppContext) {
   const r = Router();
   const { repos, view } = ctx;
+  r.get('/opportunities', async (req, res) => {
+    const q = parse(
+      z.object({
+        set: z.string().optional(),
+        rarity: z.string().optional(),
+        signal: z.enum(['strong', 'buy', 'watch', 'avoid', 'hot']).optional(),
+        max: z.coerce.number().nonnegative().optional(),
+        offers: z.coerce.number().int().nonnegative().optional(),
+      }),
+      req.query,
+    );
+    res.json(opportunities(await view.rows(), q));
+  });
   r.get('/deals', async (req, res) => {
     const q = parse(
       z.object({

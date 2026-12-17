@@ -30,3 +30,5 @@ Les pages sont chargées à la demande (`React.lazy`). Une erreur d'affichage es
 - **Raccourcis** : `/` ou `Ctrl+K` ouvre la recherche.
 
 Dans /comparer, le lien partagé conserve ids, period, mode, sort, dir, base et cost. Les prix courants par état sont fournis par /api/compare, indépendamment de la période du graphique. Le groupe 9 inclut 9,5. L’écart relatif rapporte la différence de médianes à la référence choisie. La prime nette déduit uniquement le coût saisi, sans prédire la note ni la revente.
+
+La section Cartes intéressantes interroge GET /api/opportunities (max, set, rarity, signal, offers). Les quatre listes affichent au maximum douze cartes chacune. Les cartes en surchauffe ont une liste dédiée. La décote compare chaque médiane non gradée avec celles des autres cartes cotées de même extension et rareté, avant filtrage. Les relevés de plus de 14 jours sont exclus.

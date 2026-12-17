@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMarketIndex, useOverview, useStatus } from '../api/queries';
 import type { Period } from '../api/types';
-import { CardLine, CardTile } from '../components/cards/CardTile';
+import {Opportunities} from './Opportunities';
+import { CardLine } from '../components/cards/CardTile';
 import { Legend, TimeChart } from '../components/charts/TimeChart';
 import { Change, EmptyState, ErrorState, Panel, SectionHeader, Segmented, Skeleton, StatTile } from '../components/ui/primitives';
 import { ago, dateTime, eur, num, pct } from '../lib/format';
@@ -70,6 +71,7 @@ export default function Dashboard() {
       </section>
 
       <SetupBanner />
+      <div className="mb-4 flex gap-5 text-volt font-semibold"><a href="#interessantes">Cartes intéressantes ↓</a><Link to="/bonnes-affaires">Bonnes affaires →</Link></div>
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <StatTile loading={!d} label="Valeur du marché suivi" value={eur(d?.indicators.totalValue, 0)} sub={<span className="text-muted">somme des médianes FR</span>} />
@@ -124,6 +126,7 @@ export default function Dashboard() {
         )}
       </Panel>
 
+      <Opportunities />
       <section className="mt-7">
         <SectionHeader
           icon="🔀"
@@ -144,20 +147,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="mt-9">
-        <SectionHeader icon="🏆" title="Meilleurs scores" sub="Cartes cotées, hors surchauffe. Le détail du calcul est sur chaque fiche." action={<Link to="/explorer?sort=score&priced=1" className="text-sm font-bold text-volt hover:underline">Tout explorer →</Link>} />
-        {!d ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="aspect-[63/110]" />)}</div>
-        ) : d.topPicks.length ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4 md:grid-cols-[repeat(auto-fill,minmax(205px,1fr))] md:gap-5">
-            {d.topPicks.map((c, i) => <CardTile key={c.id} card={c} rank={i + 1} index={i} />)}
-          </div>
-        ) : (
-          <Panel>
-            <EmptyState title="Aucune carte cotée pour l'instant">Les scores apparaissent dès que des prix français ont été relevés.</EmptyState>
-          </Panel>
-        )}
-      </section>
+
 
       <div className="mt-9 grid gap-4 lg:grid-cols-[1fr_1.4fr]">
         <Panel>
