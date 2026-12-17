@@ -54,7 +54,6 @@ export const useCompare = (ids: string[], period: Period) =>
     queryKey: ['compare', ids, period],
     queryFn: () => api<{ series: CompareSeries[] }>(`/api/compare${qs({ ids: ids.join(','), period })}`),
     enabled: ids.length > 0,
-    placeholderData: keepPreviousData,
   });
 export const useSearch = (q: string) =>
   useQuery({

@@ -42,7 +42,7 @@ export interface CardRow {
 }
 
 export function toPrice(p: PriceLatest | undefined): CardRow['price'] {
-  if (!p) return null;
+  if (!p || !p.offers) return null;
   return {
     segment: p.segment,
     median: p.price_median,

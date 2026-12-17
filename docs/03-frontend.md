@@ -28,3 +28,5 @@ Les pages sont chargées à la demande (`React.lazy`). Une erreur d'affichage es
 - **Images** : toujours le visuel français officiel via `/img` (cache serveur). Si TCGdex n'a pas encore publié le visuel FR, un emplacement « Visuel français non publié » est affiché plutôt qu'une image d'une autre langue.
 - **Graphiques** : composant SVG maison `TimeChart` (plusieurs séries, bandes d'incertitude, info-bulle, redimensionnement), sans dépendance lourde.
 - **Raccourcis** : `/` ou `Ctrl+K` ouvre la recherche.
+
+Dans /comparer, le lien partagé conserve ids, period, mode, sort, dir, base et cost. Les prix courants par état sont fournis par /api/compare, indépendamment de la période du graphique. Le groupe 9 inclut 9,5. L’écart relatif rapporte la différence de médianes à la référence choisie. La prime nette déduit uniquement le coût saisi, sans prédire la note ni la revente.

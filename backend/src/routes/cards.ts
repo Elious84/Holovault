@@ -167,7 +167,9 @@ export function cardsRouter(ctx: AppContext) {
         if (!row.priceCheckedAt) void scheduler.requestCard(id).catch(() => false);
         const pts = dailyObservations(await repos.prices.history(id, 'raw', since)).map((o) => ({ t: new Date(o.t).toISOString(), v: o.v }));
         const base = pts[0]?.v;
-        return { card: row, points: pts.map((p) => ({ ...p, base100: base ? Math.round((p.v / base) * 10000) / 100 : null })) };
+        const latest = await repos.prices.latestFor(id);
+        const segments = Object.fromEntries(SEGMENTS.map((s) => [s, toPrice(latest.find((p) => p.segment === s))]));
+        return { card: row, segments, points: pts.map((p) => ({ ...p, base100: base ? Math.round((p.v / base) * 10000) / 100 : null })) };
       }),
     );
     res.json({ period: q.period, series: series.filter(Boolean) });

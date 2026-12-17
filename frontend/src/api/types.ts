@@ -180,6 +180,7 @@ export interface User {
 }
 
 export interface CompareSeries {
+  segments: Record<Segment,Price|null>;
   card: CardRow;
   points: { t: string; v: number; base100: number | null }[];
 }

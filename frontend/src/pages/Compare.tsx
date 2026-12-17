@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCards, useCompare } from '../api/queries';
-import type { Period } from '../api/types';
+import {CompareTable} from './CompareTable';
 import { Legend, TimeChart } from '../components/charts/TimeChart';
 import { Button, EmptyState, ErrorState, Panel, SectionHeader, Segmented, Skeleton } from '../components/ui/primitives';
 import { cardImage } from '../lib/images';
@@ -14,8 +14,10 @@ const COLORS = ['#ffd23f', '#38e1ff', '#ff5e7e', '#2ee59d', '#a77bff'];
 export default function Compare() {
   const [params, setParams] = useSearchParams();
   const ids = (params.get('ids') ?? '').split(',').filter(Boolean).slice(0, 5);
-  const [period, setPeriod] = useState<Period>('90d');
-  const [mode, setMode] = useState<'base100' | 'eur'>('base100');
+  const period=PERIODS.find(p=>p.id===params.get('period'))?.id??'90d';
+  const mode=params.get('mode')==='eur'?'eur':'base100';
+  const update=(k:string)=>(v:string)=>{const p=new URLSearchParams(params);p.set(k,v);setParams(p,{replace:true})};
+  const [copy,setCopy]=useState('');
   const [q, setQ] = useState('');
   const sugg = useCards({ q, limit: 8, sort: 'score' }, q.trim().length >= 2);
   const cmp = useCompare(ids, period);
@@ -37,7 +39,7 @@ export default function Compare() {
   const plotted = series.filter((s) => s.points.length > 0);
 
   return (
-    <div className="animate-rise">
+    <div className="animate-rise space-y-5">
       <SectionHeader icon="⚖️" title="Comparer des cartes" sub="Évolution de la médiane française (non gradée), jusqu'à 5 cartes." />
       <Panel>
         <div className="flex flex-wrap items-center gap-2">
@@ -57,6 +59,8 @@ export default function Compare() {
           {ids.length < 5 && (
             <div className="relative w-full sm:w-auto">
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="+ Ajouter une carte…" aria-label="Ajouter une carte à la comparaison" className="h-10 w-full rounded-full sm:w-64 border border-line bg-white/5 px-4 text-sm outline-none focus:border-volt" />
+              {q.trim().length>=2&&sugg.isLoading&&<Skeleton className="h-10"/>}
+              {q.trim().length>=2&&sugg.isError&&<ErrorState error={sugg.error} retry={()=>sugg.refetch()}/>}
               {q.trim().length >= 2 && sugg.data && (
                 <ul className="absolute top-12 left-0 z-30 w-full overflow-hidden sm:w-80 rounded-2xl border border-line-2 bg-panel-solid shadow-2xl">
                   {sugg.data.items.filter((c) => !ids.includes(c.id)).map((c) => (
@@ -87,8 +91,8 @@ export default function Compare() {
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <Segmented label="Unité" value={mode} onChange={setMode} options={[{ id: 'base100', label: 'Base 100' }, { id: 'eur', label: 'En euros' }]} />
-          <Segmented label="Période" value={period} onChange={setPeriod} options={PERIODS} />
+          <Segmented label="Unité" value={mode} onChange={update('mode')} options={[{ id: 'base100', label: 'Base 100' }, { id: 'eur', label: 'En euros' }]} />
+          <Segmented label="Période" value={period} onChange={update('period')} options={PERIODS} />
         </div>
 
         <div className="mt-5">
@@ -137,13 +141,16 @@ export default function Compare() {
           )}
         </div>
         {ids.length > 0 && (
-          <div className="mt-4 text-right">
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+            <span role="status">{copy}</span>
+            <Button size="sm" onClick={async()=>{try{await navigator.clipboard.writeText(location.href);setCopy('Lien copié')}catch{setCopy('Copie l’adresse dans la barre du navigateur.')}}}>Partager</Button>
             <Button size="sm" variant="quiet" onClick={() => setIds([])}>
               Tout retirer
             </Button>
           </div>
         )}
       </Panel>
+      {ids.length>0&&!cmp.isError&&cmp.data&&(cmp.data.series.length?<CompareTable series={cmp.data.series}/>:<EmptyState title="Cartes introuvables">Vérifie les identifiants du lien.</EmptyState>)}
     </div>
   );
 }
