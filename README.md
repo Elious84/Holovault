@@ -62,3 +62,11 @@ Voir [docs/](docs/README.md) : architecture, API, données du marché français,
 Données de cartes et visuels : [TCGdex](https://tcgdex.dev). Projet non officiel, sans lien avec The Pokémon Company, Nintendo ou eBay.
 
 La première version (v1) est conservée dans [archive/v1](archive/v1/).
+
+## Comparer et surveiller
+
+- [Bonnes affaires](docs/10-bonnes-affaires.md) dans /bonnes-affaires, avec filtrage et export CSV.
+- [Comparaison](docs/03-frontend.md) dans /comparer, avec tableau, écarts par état et prime nette de gradation. Le tableau de bord présente également quatre listes de cartes intéressantes.
+- [Notifications de collection et email facultatif](docs/11-alertes.md) dans /collection.
+
+Les nouvelles annonces décotées et les notifications apparaissent après les prochains relevés réussis. Les tests d’intégration utilisent des serveurs factices et ne nécessitent pas de clés eBay. Pour examiner la démo existante sur une installation neuve, lancer npm run build puis npm run demo:online --prefix backend sur le port 4001. Cette commande reconstruit la base de démonstration à partir du fichier fourni. Son historique simulé est réservé au mode démo, sans collecte ni envoi d’email.

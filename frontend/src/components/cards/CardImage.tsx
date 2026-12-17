@@ -3,7 +3,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { cardImage, type ImageSize } from '../../lib/images';
 import { TYPE_COLOR } from '../../lib/labels';
-import { cx } from '../ui/primitives';
+import { cx } from '../ui/cx';
 
 interface Props {
   image: string | null;

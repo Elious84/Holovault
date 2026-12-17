@@ -1,6 +1,7 @@
 // État des sources de données : configuration eBay, quota, santé des API, derniers relevés.
 import { useStatus } from '../api/queries';
-import { ErrorState, Panel, SectionHeader, Skeleton, cx } from '../components/ui/primitives';
+import { ErrorState, Panel, SectionHeader, Skeleton } from '../components/ui/primitives';
+import { cx } from '../components/ui/cx';
 import { ago, dateTime, num } from '../lib/format';
 
 const REASONS: Record<string, string> = {

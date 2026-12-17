@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useCards, useMeta, type CardFilters } from '../api/queries';
 import type { Signal } from '../api/types';
 import { CardTile } from '../components/cards/CardTile';
-import { Button, EmptyState, ErrorState, SectionHeader, Skeleton, Spinner, cx } from '../components/ui/primitives';
+import { Button, EmptyState, ErrorState, SectionHeader, Skeleton, Spinner } from '../components/ui/primitives';
+import { cx } from '../components/ui/cx';
 import { num } from '../lib/format';
 import { SIGNALS, TYPE_ICON } from '../lib/labels';
 

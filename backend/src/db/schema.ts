@@ -147,6 +147,7 @@ export interface SessionsTable {
 }
 
 export interface WatchlistTable {
+  below_active: Generated<number>;
   user_id: number;
   card_id: string;
   added_at: string;
@@ -159,6 +160,8 @@ export interface WatchlistTable {
 }
 
 export interface Database {
+  notifications: NotificationRow;
+  alert_email: { user_id: number; email: string };
   deals: Deal;
   sets: SetsTable;
   cards: CardsTable;
@@ -195,4 +198,15 @@ export interface Deal {
   discount: number;
   captured_at: string;
   ends_at: string | null;
+}
+export interface NotificationRow {
+  user_id: number;
+  card_id: string;
+  event_key: string;
+  segment: Segment;
+  created_at: string;
+  price: number;
+  threshold: number | null;
+  url: string | null;
+  seen: Generated<number>;
 }

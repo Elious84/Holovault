@@ -1,10 +1,10 @@
 // Structure de l'application : barre supérieure, fraîcheur des données, recherche, navigation mobile, pied de page.
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { useMe, useStatus } from '../../api/queries';
+import { useAlerts, useMe, useStatus } from '../../api/queries';
 import { useMarketEvents } from '../../hooks/useMarketEvents';
 import { ago, dateTime } from '../../lib/format';
-import { cx } from '../ui/primitives';
+import { cx } from '../ui/cx';
 import { SearchPalette } from './SearchPalette';
 
 const NAV = [
@@ -56,7 +56,7 @@ function AccountLink() {
       className="flex items-center gap-2 rounded-full border border-line-2 bg-white/5 py-1 pr-3 pl-1 text-sm font-semibold transition hover:bg-white/10"
     >
       <span className="grid size-7 place-items-center rounded-full bg-volt font-display text-sm text-[#1a1300]">{user ? user.display_name.slice(0, 1).toUpperCase() : '?'}</span>
-      <span className="hidden max-w-[10rem] truncate lg:inline">{user ? user.display_name : 'Connexion'}</span>
+      <span className="hidden max-w-24 truncate xl:inline">{user ? user.display_name : 'Connexion'}</span>
     </NavLink>
   );
 }
@@ -74,6 +74,8 @@ function DemoBanner() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const unread=useAlerts(useMe().data?.user?.id).data?.unread;
+  const badge=unread?<span className="text-ember" aria-label={unread+' notifications non lues'}> ●</span>:null;
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -102,17 +104,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
             <span className="hidden rounded-md border border-line-2 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-muted sm:inline">FR</span>
           </Link>
-          <nav aria-label="Navigation principale" className="hidden gap-1 md:flex">
+          <nav aria-label="Navigation principale" className="hidden gap-1 lg:flex">
             {NAV.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
                 end={n.end}
                 className={({ isActive }) =>
-                  cx('rounded-full px-3 py-2 text-[15px] lg:px-4 font-semibold transition', isActive ? 'bg-volt text-[#1a1300] shadow-[0_6px_24px_-6px_rgb(255_210_63/0.7)]' : 'text-muted hover:bg-white/5 hover:text-ink')
+                  cx('rounded-full px-3 py-2 text-[14px] xl:px-4 font-semibold transition', isActive ? 'bg-volt text-[#1a1300] shadow-[0_6px_24px_-6px_rgb(255_210_63/0.7)]' : 'text-muted hover:bg-white/5 hover:text-ink')
                 }
               >
-                {n.label}
+                <span>{n.label}{n.to==='/collection'&&badge}</span>
               </NavLink>
             ))}
           </nav>
@@ -126,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <svg viewBox="0 0 24 24" className="size-[18px]" aria-hidden>
                 <path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z" />
               </svg>
-              <span className="hidden text-sm xl:inline">Rechercher une carte…</span>
+              <span className="hidden text-sm 2xl:inline">Rechercher une carte…</span>
               <kbd className="hidden rounded-md border border-line-2 bg-black/25 px-1.5 font-mono text-[11px] xl:inline">/</kbd>
             </button>
             <AccountLink />
@@ -134,11 +136,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main id="contenu" className="mx-auto w-full max-w-[1480px] flex-1 px-4 pt-7 pb-28 md:px-8 md:pb-16">
+      <main id="contenu" className="mx-auto w-full max-w-[1480px] flex-1 px-4 pt-7 pb-28 md:px-8 lg:pb-16">
         {children}
       </main>
 
-      <footer className="border-t border-line px-5 pt-7 pb-28 text-center text-[13px] text-muted md:pb-10">
+      <footer className="border-t border-line px-5 pt-7 pb-28 text-center text-[13px] text-muted lg:pb-10">
         <p>
           Prix : <b className="text-ink">eBay.fr</b> (prix demandés hors port, annonces actives à prix fixe de vendeurs en France, cartes en français) · Catalogue et visuels : <b className="text-ink">TCGdex</b> ·{' '}
           <Link to="/methode" className="text-volt hover:underline">
@@ -152,7 +154,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <p className="mt-1 text-dim">Projet de fan non officiel, sans lien avec The Pokémon Company, Nintendo, eBay ou TCGdex. Les analyses ne sont pas des conseils financiers.</p>
       </footer>
 
-      <nav aria-label="Navigation mobile" className="fixed bottom-3 left-1/2 z-50 flex w-[96%] max-w-md -translate-x-1/2 gap-1 rounded-full border border-line-2 bg-[rgb(15_20_55/0.92)] p-1.5 shadow-2xl backdrop-blur-xl md:hidden">
+      <nav aria-label="Navigation mobile" className="fixed bottom-3 left-1/2 z-50 flex w-[96%] max-w-md -translate-x-1/2 gap-1 rounded-full border border-line-2 bg-[rgb(15_20_55/0.92)] p-1.5 shadow-2xl backdrop-blur-xl lg:hidden">
         {NAV.map((n) => (
           <NavLink
             key={n.to}
@@ -163,7 +165,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span aria-hidden className="text-base leading-tight">
               {n.icon}
             </span>
-            {n.label}
+            <span>{n.label}{n.to==='/collection'&&badge}</span>
           </NavLink>
         ))}
       </nav>

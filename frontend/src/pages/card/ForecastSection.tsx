@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { useForecast, useHistory } from '../../api/queries';
 import type { Segment } from '../../api/types';
 import { Legend, TimeChart } from '../../components/charts/TimeChart';
-import { Change, EmptyState, ErrorState, Panel, SectionHeader, Segmented, Skeleton, cx } from '../../components/ui/primitives';
+import { Change, EmptyState, ErrorState, Panel, SectionHeader, Segmented, Skeleton } from '../../components/ui/primitives';
+import { cx } from '../../components/ui/cx';
 import { eur, pct } from '../../lib/format';
 
 export function ForecastSection({ id, segment }: { id: string; segment: Segment }) {

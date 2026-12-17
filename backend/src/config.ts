@@ -5,9 +5,7 @@ import { z } from 'zod';
 
 const BACKEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const bool = z
-  .union([z.boolean(), z.string()])
-  .transform((v) => (typeof v === 'boolean' ? v : !['0', 'false', 'no', 'off', ''].includes(v.toLowerCase())));
+const bool = z.union([z.boolean(), z.string()]).transform((v) => (typeof v === 'boolean' ? v : !['0', 'false', 'no', 'off', ''].includes(v.toLowerCase())));
 
 /** Raretés françaises suivies par défaut (noms TCGdex FR) */
 export const DEFAULT_RARITIES = [
@@ -31,7 +29,10 @@ const schema = z.object({
   DATA_DIR: z.string().default(path.join(BACKEND_DIR, 'data')),
   SQLITE_FILE: z.string().default('holovault.sqlite'),
   // PostgreSQL (Supabase, chaîne « Session pooler ») : remplace SQLite quand il est défini
-  DATABASE_URL: z.string().optional().transform((v) => v || undefined),
+  DATABASE_URL: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
   // Schéma PostgreSQL dédié (base partagée avec un autre projet Supabase), ex. « holovault »
   DATABASE_SCHEMA: z
     .string()
@@ -58,7 +59,14 @@ const schema = z.object({
   RARITIES: z
     .string()
     .optional()
-    .transform((v) => (v ? v.split('|').map((s) => s.trim()).filter(Boolean) : DEFAULT_RARITIES)),
+    .transform((v) =>
+      v
+        ? v
+            .split('|')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : DEFAULT_RARITIES,
+    ),
 
   // TCGdex (catalogue FR, images officielles)
   TCGDEX_API_BASE: z.string().url().default('https://api.tcgdex.net/v2/fr'),
@@ -71,6 +79,11 @@ const schema = z.object({
   EBAY_DAILY_CALL_BUDGET: z.coerce.number().int().min(10).default(4500),
 
   // Comptes
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().positive().max(65535).default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().email().optional(),
   SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 
   // Images

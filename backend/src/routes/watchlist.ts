@@ -32,6 +32,18 @@ export function watchlistRouter(ctx: AppContext) {
   const { repos, view, catalog } = ctx;
   r.use('/me/watchlist', requireAuth);
 
+  r.get('/me/alerts', requireAuth, async (req, res) => {
+    const result = await repos.alerts.list(req.user!.id, req.user!.email);
+    res.json({ ...result, unread: result.items.filter((n) => !n.seen).length, smtp: !!ctx.mailer });
+  });
+  r.patch('/me/alerts', requireAuth, async (req, res) => {
+    const q = parse(z.object({ read: z.literal(true).optional(), email: z.boolean().optional() }).strict(), req.body);
+    if (q.email && !ctx.mailer) throw new ApiError(400, 'SMTP non configuré', 'smtp');
+    if (q.email !== undefined) await repos.alerts.opt(req.user!.id, q.email ? req.user!.email : null);
+    if (q.read) await repos.alerts.markRead(req.user!.id);
+    res.json({ ok: true });
+  });
+
   /** La carte doit exister dans le catalogue FR ; sinon on tente de l'importer depuis TCGdex. */
   async function ensureCard(id: string) {
     if (await repos.cards.get(id)) return;
@@ -79,7 +91,14 @@ export function watchlistRouter(ctx: AppContext) {
     const body = parse(
       z.object({
         items: z
-          .array(z.object({ id: cardId, buy: z.number().min(0).max(1_000_000).nullable().optional(), qty: z.number().int().min(1).max(10_000).optional(), alert: z.number().min(0).max(1_000_000).nullable().optional() }))
+          .array(
+            z.object({
+              id: cardId,
+              buy: z.number().min(0).max(1_000_000).nullable().optional(),
+              qty: z.number().int().min(1).max(10_000).optional(),
+              alert: z.number().min(0).max(1_000_000).nullable().optional(),
+            }),
+          )
           .max(500),
       }),
       req.body,

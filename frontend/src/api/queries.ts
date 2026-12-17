@@ -4,7 +4,20 @@ import { api, qs } from './client';
 import type { CardDetail, CardRow, CompareSeries, Forecast, HistoryPoint, IndexPoint, Meta, Overview, Period, Segment, Status, User, WatchItem } from './types';
 
 /** Clés « marché » : invalidées à chaque cycle de relevé, sans toucher au compte ni à la collection. */
-export const MARKET_KEYS = ['opportunities', 'deals', 'overview', 'cards', 'card', 'history', 'forecast', 'index', 'compare', 'meta', 'watchlist'] as const;
+export const MARKET_KEYS = [
+  'alerts',
+  'opportunities',
+  'deals',
+  'overview',
+  'cards',
+  'card',
+  'history',
+  'forecast',
+  'index',
+  'compare',
+  'meta',
+  'watchlist',
+] as const;
 
 export interface CardFilters {
   q?: string;
@@ -59,7 +72,10 @@ export const useSearch = (q: string) =>
   useQuery({
     queryKey: ['search', q],
     queryFn: ({ signal }) =>
-      api<{ local: CardRow[]; remote: { id: string; name: string; localId: string; image: string | null }[]; remoteError: string | null }>(`/api/search${qs({ q })}`, { signal }),
+      api<{ local: CardRow[]; remote: { id: string; name: string; localId: string; image: string | null }[]; remoteError: string | null }>(
+        `/api/search${qs({ q })}`,
+        { signal },
+      ),
     enabled: q.trim().length >= 2,
     staleTime: 60_000,
   });
@@ -75,7 +91,10 @@ export function useAuthMutations() {
     qc.invalidateQueries({ queryKey: ['card'] });
   };
   return {
-    login: useMutation({ mutationFn: (b: { email: string; password: string }) => api<{ user: User }>('/api/auth/login', { method: 'POST', body: b }), onSuccess: onAuth }),
+    login: useMutation({
+      mutationFn: (b: { email: string; password: string }) => api<{ user: User }>('/api/auth/login', { method: 'POST', body: b }),
+      onSuccess: onAuth,
+    }),
     register: useMutation({
       mutationFn: (b: { email: string; password: string; displayName: string }) => api<{ user: User }>('/api/auth/register', { method: 'POST', body: b }),
       onSuccess: onAuth,
@@ -85,6 +104,7 @@ export function useAuthMutations() {
       onSuccess: () => {
         qc.setQueryData(['me'], { user: null });
         qc.removeQueries({ queryKey: ['watchlist'] });
+        qc.removeQueries({ queryKey: ['alerts'] });
         qc.invalidateQueries({ queryKey: ['card'] });
       },
     }),
@@ -98,6 +118,7 @@ export function useAuthMutations() {
       onSuccess: () => {
         qc.setQueryData(['me'], { user: null });
         qc.removeQueries({ queryKey: ['watchlist'] });
+        qc.removeQueries({ queryKey: ['alerts'] });
       },
     }),
   };
@@ -108,8 +129,7 @@ export interface WatchEntry extends WatchItem {
   card: CardRow | null;
   segmentPrice: CardRow['price'];
 }
-export const useWatchlist = (enabled: boolean) =>
-  useQuery({ queryKey: ['watchlist'], queryFn: () => api<{ items: WatchEntry[] }>('/api/me/watchlist'), enabled });
+export const useWatchlist = (enabled: boolean) => useQuery({ queryKey: ['watchlist'], queryFn: () => api<{ items: WatchEntry[] }>('/api/me/watchlist'), enabled });
 
 export interface WatchPatch {
   segment?: Segment;
@@ -125,7 +145,10 @@ export function useWatchMutations() {
     qc.invalidateQueries({ queryKey: ['card'] });
   };
   return {
-    save: useMutation({ mutationFn: ({ id, patch }: { id: string; patch: WatchPatch }) => api(`/api/me/watchlist/${encodeURIComponent(id)}`, { method: 'PUT', body: patch }), onSuccess: done }),
+    save: useMutation({
+      mutationFn: ({ id, patch }: { id: string; patch: WatchPatch }) => api(`/api/me/watchlist/${encodeURIComponent(id)}`, { method: 'PUT', body: patch }),
+      onSuccess: done,
+    }),
     remove: useMutation({ mutationFn: (id: string) => api(`/api/me/watchlist/${encodeURIComponent(id)}`, { method: 'DELETE' }), onSuccess: done }),
     importV1: useMutation({
       mutationFn: (items: { id: string; buy?: number | null; qty?: number; alert?: number | null }[]) =>
@@ -136,9 +159,47 @@ export function useWatchMutations() {
 }
 
 export interface Deal {
- card_id:string; item_id:string; name:string; title:string; extension:string; segment:Segment;
- url:string; price:number; median:number; offers:number; discount:number; captured_at:string;
+  card_id: string;
+  item_id: string;
+  name: string;
+  title: string;
+  extension: string;
+  segment: Segment;
+  url: string;
+  price: number;
+  median: number;
+  offers: number;
+  discount: number;
+  captured_at: string;
 }
-export const useDeals=(params:string)=>useQuery({queryKey:['deals',params],queryFn:()=>api<{items:Deal[]}>('/api/deals?'+params),refetchInterval:60000});
-type Picks=Record<'top'|'momentum'|'value'|'hot',{card:CardRow;discount:number|null}[]>;
-export const useOpportunities=(filters:Record<string,string>)=>useQuery({queryKey:['opportunities',filters],queryFn:()=>api<Picks>('/api/opportunities'+qs(filters))});
+export const useDeals = (params: string) =>
+  useQuery({ queryKey: ['deals', params], queryFn: () => api<{ items: Deal[] }>('/api/deals?' + params), refetchInterval: 60000 });
+type Picks = Record<'top' | 'momentum' | 'value' | 'hot', { card: CardRow; discount: number | null }[]>;
+export const useOpportunities = (filters: Record<string, string>) =>
+  useQuery({ queryKey: ['opportunities', filters], queryFn: () => api<Picks>('/api/opportunities' + qs(filters)) });
+
+interface Alerts {
+  items: {
+    card_id: string;
+    event_key: string;
+    segment: Segment;
+    created_at: string;
+    name: string;
+    price: number;
+    threshold: number | null;
+    url: string | null;
+    seen: number;
+  }[];
+  unread: number;
+  email: boolean;
+  smtp: boolean;
+}
+export const useAlerts = (user?: number) =>
+  useQuery({ queryKey: ['alerts', user], queryFn: () => api<Alerts>('/api/me/alerts'), enabled: !!user, refetchInterval: 60000 });
+export function useAlertSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { email?: boolean; read?: boolean }) => api('/api/me/alerts', { method: 'PATCH', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['alerts'] }),
+  });
+}

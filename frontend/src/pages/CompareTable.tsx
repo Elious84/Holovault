@@ -3,7 +3,8 @@ import type { CompareSeries, Segment } from '../api/types';
 import { eur, pct, dateTime } from '../lib/format';
 import { premium } from '../lib/grading';
 import { SEGMENTS, SIGNALS } from '../lib/labels';
-import { Panel } from '../components/ui/primitives';
+import { download } from '../lib/csv';
+import { Button, Panel } from '../components/ui/primitives';
 
 const metrics = ['median', 'min', 'max', 'offers', 'change7d', 'change30d', 'score'] as const;
 const headers = ['Carte', 'Médiane', 'Min.', 'Max.', 'Offres', '7 j', '30 j', 'Score', 'Signal'];
@@ -36,11 +37,64 @@ export function CompareTable({ series }: { series: CompareSeries[] }) {
       if (x == null || y == null) return Number(x == null) - Number(y == null);
       return (desc ? -1 : 1) * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'fr'));
     });
+  function exportComparison() {
+    download('comparaison', [
+      [
+        'Carte',
+        'Extension',
+        'Numéro',
+        'État',
+        'Médiane EUR',
+        'Min EUR',
+        'Max EUR',
+        'Offres',
+        '7 j %',
+        '30 j %',
+        'Score non gradé',
+        'Signal non gradé',
+        'Référence',
+        'Écart EUR',
+        'Écart %',
+        'Coût EUR',
+        'Prime nette EUR',
+        'Relevé UTC',
+      ],
+      ...rows.flatMap(({ s }) =>
+        states.map((k) => {
+          const p = s.segments[k];
+          const diff = premium(s.segments[base]?.median ?? null, p?.median ?? null, cost ? Number(cost) : null);
+          return [
+            s.card.name,
+            s.card.set.name,
+            s.card.number,
+            SEGMENTS[k].label,
+            p?.median,
+            p?.min,
+            p?.max,
+            p?.offers,
+            p?.change7d == null ? null : p.change7d * 100,
+            p?.change30d == null ? null : p.change30d * 100,
+            s.card.score.score,
+            SIGNALS[s.card.score.signal].label,
+            SEGMENTS[base].label,
+            diff?.gross,
+            diff ? diff.ratio * 100 : null,
+            cost ? Number(cost) : null,
+            k.startsWith('graded') ? diff?.net : null,
+            p?.capturedAt,
+          ];
+        }),
+      ),
+    ]);
+  }
   return (
     <>
       <Panel>
+        <Button className="float-right" size="sm" onClick={exportComparison}>
+          Exporter en CSV
+        </Button>
         <h2 className="font-display text-2xl">Cotes non gradées</h2>
-        <p className="mb-4 text-sm text-muted">
+        <p className="clear-both pt-2 mb-4 text-sm text-muted">
           Prix demandés hors port. ★ indique le prix le plus bas, le plus d’offres, la plus forte variation ou le score le plus élevé.
         </p>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Cotes comparées">
@@ -76,6 +130,7 @@ export function CompareTable({ series }: { series: CompareSeries[] }) {
                         {i === 0 && (
                           <div className="text-xs text-muted">
                             {s.card.set.name} · {s.card.number}
+                            {s.card.score.score!==null&&<p className="max-w-52 whitespace-normal">{s.card.score.warnings[0]??s.card.score.reasons[0]??('Liquidité '+s.card.score.factors?.liquidity+'/100')}</p>}
                           </div>
                         )}
                       </td>

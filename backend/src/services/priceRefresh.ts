@@ -1,4 +1,5 @@
-import {detectDeals} from "./deals.ts";
+import { recordAlerts } from './alerts.ts';
+import { detectDeals } from './deals.ts';
 // Relevé des prix du marché français (eBay.fr) : quota journalier, priorités, coupe-circuit.
 // En cas d'échec, rien n'est effacé : les derniers relevés valides restent servis.
 import type { Card, Segment } from '../db/schema.ts';
@@ -18,11 +19,15 @@ const CALLS_PER_CARD = 1.1; // marge pour les nouvelles tentatives
 const SAMPLE_PER_SEGMENT = 6;
 
 export interface PriceRefreshDeps {
+  mailer?: ((to: string, text: string) => Promise<void>) | null;
   ebay: EbayClient | null;
   cards: CardsRepo;
   prices: PricesRepo;
   providers: ProvidersRepo;
-  config: Pick<Config, 'EBAY_DAILY_CALL_BUDGET' | 'MAX_CARDS_PER_CYCLE' | 'MARKET_REFRESH_MINUTES' | 'WATCHED_MIN_AGE_MINUTES' | 'BACKFILL_PER_CYCLE' | 'ON_DEMAND_PER_HOUR'>;
+  config: Pick<
+    Config,
+    'EBAY_DAILY_CALL_BUDGET' | 'MAX_CARDS_PER_CYCLE' | 'MARKET_REFRESH_MINUTES' | 'WATCHED_MIN_AGE_MINUTES' | 'BACKFILL_PER_CYCLE' | 'ON_DEMAND_PER_HOUR'
+  >;
   now?: () => Date;
 }
 
@@ -45,7 +50,7 @@ export function backfillForThisCycle(unchecked: number, callsUsed: number, budge
   return Math.max(0, Math.min(perCycle, unchecked, Math.floor(spare / CALLS_PER_CARD)));
 }
 
-export function createPriceRefresh({ ebay, cards, prices, providers, config, now = () => new Date() }: PriceRefreshDeps) {
+export function createPriceRefresh({ mailer, ebay, cards, prices, providers, config, now = () => new Date() }: PriceRefreshDeps) {
   let callsThisCycle = 0;
   let aspectCache: LanguageAspect | null = null;
   const inFlight = new Map<string, Promise<unknown>>();
@@ -92,7 +97,11 @@ export function createPriceRefresh({ ebay, cards, prices, providers, config, now
         .slice(0, SAMPLE_PER_SEGMENT)
         .map((l) => ({ item_id: l.itemId, segment: seg, title: l.title, price: l.price, currency: l.currency, url: l.url, condition: l.condition, grade: l.grade })),
     );
-    await prices.saveRefresh(card.id, capturedAt, lang ? 'aspect' : 'title', stats, sample, detectDeals(listings,query.setTotal,Date.parse(capturedAt)));
+    const deals = detectDeals(listings, query.setTotal, Date.parse(capturedAt));
+    const messages = await prices.saveRefresh(card.id, capturedAt, lang ? 'aspect' : 'title', stats, sample, deals, (repo) =>
+      recordAlerts(repo, card, capturedAt, stats, deals),
+    );
+    if (mailer) for (const m of messages) void mailer(m.to, m.text).catch(() => log.warn('Échec SMTP, notification conservée dans la collection'));
     const status = listings.length ? 'ok' : 'no_listings';
     await cards.markChecked(card.id, status, capturedAt);
     return { listings: listings.length, status };
@@ -102,7 +111,11 @@ export function createPriceRefresh({ ebay, cards, prices, providers, config, now
     const err = e as Error;
     const at = now().getTime();
     if (e instanceof HttpError && (e.status === 401 || e.status === 403)) {
-      await providers.failure(PROVIDER, `identifiants eBay refusés (HTTP ${e.status}) : vérifiez EBAY_CLIENT_ID / EBAY_CLIENT_SECRET`, new Date(at + 3600e3).toISOString());
+      await providers.failure(
+        PROVIDER,
+        `identifiants eBay refusés (HTTP ${e.status}) : vérifiez EBAY_CLIENT_ID / EBAY_CLIENT_SECRET`,
+        new Date(at + 3600e3).toISOString(),
+      );
       return 'stop';
     }
     if (e instanceof HttpError && e.status === 429) {

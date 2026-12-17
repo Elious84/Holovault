@@ -9,7 +9,7 @@
 ## Pistes
 
 - Ventes conclues : demander l'accès à l'API eBay Marketplace Insights (partenaires agréés) pour remplacer les prix demandés par des prix de vente.
-- Alertes par email lorsque la cote passe sous le seuil défini dans la collection.
+- [x] Alertes par email sur activation SMTP (voir 11-alertes.md).
 - Passage à PostgreSQL pour un hébergement multi-instances (voir [05-base-de-donnees.md](05-base-de-donnees.md)).
 - Produits scellés (displays, ETB) en français.
 - Distinction des éditions (1ʳᵉ édition, reverse) dans le filtrage des titres.

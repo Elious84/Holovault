@@ -1,7 +1,8 @@
 // Ajout / retrait d'une carte dans la collection du compte connecté.
 import { useNavigate } from 'react-router-dom';
 import { useMe, useWatchlist, useWatchMutations } from '../../api/queries';
-import { Button, cx } from '../ui/primitives';
+import { Button } from '../ui/primitives';
+import { cx } from '../ui/cx';
 import { useToast } from '../ui/Toasts';
 import { ApiError } from '../../api/client';
 

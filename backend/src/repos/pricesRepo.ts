@@ -1,3 +1,4 @@
+import {alertsRepo} from './alertsRepo.ts';
 import { sql } from 'kysely';
 import type { DB } from '../db/index.ts';
 import type { Deal, ListingsSampleTable, PriceLatest, Segment } from '../db/schema.ts';
@@ -49,6 +50,7 @@ export function pricesRepo(db: DB) {
       stats: SnapshotInput[],
       sample: Omit<ListingsSampleTable, 'card_id' | 'captured_at'>[],
       deals: Omit<Deal, 'card_id' | 'captured_at'>[] = [],
+      notify?:(repo:ReturnType<typeof alertsRepo>)=>Promise<{to:string;text:string}[]>,
     ) {
       const nowMs = new Date(capturedAt).getTime();
       const changes = new Map<Segment, Record<string, number | null>>();
@@ -60,7 +62,7 @@ export function pricesRepo(db: DB) {
         }
         changes.set(s.segment, c);
       }
-      await db.transaction().execute(async (trx) => {
+      return db.transaction().execute(async (trx) => {
         for (const s of stats) {
           const { offers_total, segment, ...p } = s;
           await trx
@@ -106,6 +108,7 @@ export function pricesRepo(db: DB) {
             .onConflict((oc) => oc.columns(['card_id', 'item_id']).doNothing())
             .execute();
         }
+        return notify ? notify(alertsRepo(trx)) : [];
       });
     },
 

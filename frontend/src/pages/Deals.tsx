@@ -1,3 +1,4 @@
+import { download } from '../lib/csv';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useDeals, useMeta } from '../api/queries';
 import { Button, SectionHeader, Panel, Skeleton, ErrorState, EmptyState } from '../components/ui/primitives';
@@ -9,7 +10,7 @@ export default function Deals() {
   const meta = useMeta();
   const query = useDeals(params.toString());
   const fields = (key: string) => ({
-    className: 'block w-full mt-1 h-11 rounded-xl border border-line bg-panel-solid px-3 text-ink',
+    className: 'block w-full min-w-0 mt-1 h-11 rounded-xl border border-line bg-panel-solid px-3 text-ink',
     value: params.get(key) ?? '',
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
       const p = new URLSearchParams(params);
@@ -22,6 +23,32 @@ export default function Deals() {
     <div className="space-y-5">
       <SectionHeader
         title="Bonnes affaires"
+        action={
+          query.data?.items.length ? (
+            <Button
+              size="sm"
+              onClick={() =>
+                download('affaires', [
+                  ['Carte', 'Extension', 'État', 'Prix EUR', 'Médiane EUR', 'Remise %', 'Autres offres', 'Relevé UTC', 'Annonce', 'Lien eBay'],
+                  ...query.data.items.map((d) => [
+                    d.name,
+                    d.extension,
+                    SEGMENTS[d.segment].label,
+                    d.price,
+                    d.median,
+                    Number(d.discount.toFixed(2)),
+                    d.offers,
+                    d.captured_at,
+                    d.title,
+                    d.url,
+                  ]),
+                ])
+              }
+            >
+              Exporter en CSV
+            </Button>
+          ) : undefined
+        }
         sub="Prix demandés sur eBay.fr hors port, relevés depuis moins de 24 h. Médiane d’au moins cinq autres offres de même état."
       />
       <Panel>
@@ -30,7 +57,7 @@ export default function Deals() {
         ) : !meta.data ? (
           <Skeleton className="h-16" />
         ) : (
-          <div className="grid gap-3 text-sm text-muted sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 text-sm text-muted [&>label]:min-w-0 lg:grid-cols-3 xl:grid-cols-6">
             <label>
               Extension
               <select {...fields('set')}>
@@ -73,9 +100,9 @@ export default function Deals() {
             <label>
               Trier par
               <select {...fields('sort')}>
-                <option value="">Remise décroissante</option>
-                <option value="price">Prix croissant</option>
-                <option value="recent">Dernier relevé</option>
+                <option value="">Remise ↓</option>
+                <option value="price">Prix ↑</option>
+                <option value="recent">Récentes</option>
               </select>
             </label>
           </div>
@@ -106,9 +133,9 @@ export default function Deals() {
                 </p>
               </div>
               <div className="tnum">
-                <strong className="text-xl">{eur(d.price)}</strong> <span className="text-up">{pct(-d.discount / 100)}</span>
+                <strong className="text-xl">{eur(d.price, 2)}</strong> <span className="text-up">{pct(-d.discount / 100)}</span>
                 <div className="text-sm text-muted">
-                  Médiane {eur(d.median)} · {d.offers} offres
+                  Médiane {eur(d.median, 2)} · {d.offers} offres
                 </div>
               </div>
               <a className="rounded-full bg-volt px-4 py-3 font-bold text-black" href={d.url} target="_blank" rel="noopener noreferrer">

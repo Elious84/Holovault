@@ -38,7 +38,14 @@ export function watchlistRepo(db: DB) {
     },
     async update(userId: number, cardId: string, patch: WatchPatch) {
       if (!Object.keys(patch).length) return this.get(userId, cardId);
-      await db.updateTable('watchlist').set(patch).where('user_id', '=', userId).where('card_id', '=', cardId).execute();
+      const prev = await this.get(userId, cardId);
+      const reset = (patch.segment !== undefined && patch.segment !== prev?.segment) || (patch.alert_below !== undefined && patch.alert_below !== prev?.alert_below);
+      await db
+        .updateTable('watchlist')
+        .set({ ...patch, ...(reset ? { below_active: 0 } : {}) })
+        .where('user_id', '=', userId)
+        .where('card_id', '=', cardId)
+        .execute();
       return this.get(userId, cardId);
     },
     async remove(userId: number, cardId: string) {

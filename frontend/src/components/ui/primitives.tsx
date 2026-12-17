@@ -5,8 +5,7 @@ import { ApiError } from '../../api/client';
 import { pct, trend } from '../../lib/format';
 import { SIGNALS } from '../../lib/labels';
 
-const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
-export { cx };
+import { cx } from './cx';
 
 type BtnVariant = 'primary' | 'ghost' | 'danger' | 'quiet';
 export function Button({ variant = 'ghost', size = 'md', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' }) {
