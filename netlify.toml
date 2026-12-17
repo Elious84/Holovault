@@ -12,13 +12,13 @@
 
 [[redirects]]
   from = "/api/*"
-  to = "https://holovault.onrender.com/api/:splat"
+  to = "https://holovault-u3md.onrender.com/api/:splat"
   status = 200
   force = true
 
 [[redirects]]
   from = "/img"
-  to = "https://holovault.onrender.com/img"
+  to = "https://holovault-u3md.onrender.com/img"
   status = 200
   force = true
 
