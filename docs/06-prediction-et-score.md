@@ -43,3 +43,6 @@ Score 0-100 sur six facteurs, tous issus du marché français :
 Signaux : **Achat fort**, **Achat**, **À surveiller**, **Surchauffe** (hausse brutale récente), **Éviter**, **Sans cote FR**. Chaque fiche affiche le détail des facteurs et les raisons.
 
 La liquidité du score mesure des offres et leur dispersion. Le libellé ne promet plus une revente facile. Depuis la mise à jour du collecteur, les offres d’un vendeur identifié ne comptent qu’une fois par segment. Les coefficients restent identiques.
+
+## Opportunité d’une annonce
+Le score de carte reste indépendant. Dans les bonnes affaires, les critères connus sont pondérés puis divisés par le poids disponible. Les ratios sont bornés de zéro à un. La décote relative pèse 30, la confiance 25, la fraîcheur linéaire sur six heures 15, la marge nette simulée divisée par le coût total 15, le volume de comparables rapporté à 20 offres 10 et la précision d’identification des comparables 5. Le tri ignore les simulations locales. Une marge négative contribue zéro avec son poids entier. Sans hypothèses de frais complètes, elle sort du dénominateur. Aucun seuil de score ne bloque les annonces.

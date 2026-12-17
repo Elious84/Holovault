@@ -1,3 +1,4 @@
+import { opportunity } from '../lib/opportunity';
 import { ConfidenceDetails } from '../components/cards/ConfidenceDetails';
 import { MarginCalculator } from './MarginCalculator';
 import { download } from '../lib/csv';
@@ -10,7 +11,16 @@ import { SEGMENTS } from '../lib/labels';
 export default function Deals() {
   const [params, set] = useSearchParams();
   const meta = useMeta();
-  const query = useDeals(params.toString());
+  const search = new URLSearchParams(params);
+  const rank = search.get('sort') === 'opportunity';
+  if (rank) search.delete('sort');
+  const query = useDeals(search.toString());
+  const items = rank
+    ? query.data?.items
+        .map((d) => ({ d, score: opportunity(d).score }))
+        .sort((a, b) => b.score - a.score)
+        .map((x) => x.d)
+    : query.data?.items;
   const fields = (key: string) => ({
     className: 'block w-full min-w-0 mt-1 h-11 rounded-xl border border-line bg-panel-solid px-3 text-ink',
     value: params.get(key) ?? '',
@@ -46,7 +56,7 @@ export default function Deals() {
                     'Annonce',
                     'Lien eBay',
                   ],
-                  ...query.data.items.map((d) => [
+                  ...items!.map((d) => [
                     d.name,
                     d.extension,
                     SEGMENTS[d.segment].label,
@@ -121,6 +131,7 @@ export default function Deals() {
               <select {...fields('sort')}>
                 <option value="">Remise ↓</option>
                 <option value="price">Prix ↑</option>
+                <option value="opportunity">Opportunité hors simulation ↓</option>
                 <option value="recent">Récentes</option>
               </select>
             </label>
@@ -140,7 +151,7 @@ export default function Deals() {
         <EmptyState title="Aucune offre admissible">Vérifie les filtres ou attends un nouveau relevé français.</EmptyState>
       ) : (
         <Panel>
-          {query.data.items.map((d) => (
+          {items!.map((d) => (
             <article key={d.card_id + d.item_id} className="flex flex-wrap items-center gap-4 border-b border-line py-5 last:border-0">
               <div className="min-w-48 flex-1">
                 <Link className="text-lg font-bold hover:underline" to={'/carte/' + encodeURIComponent(d.card_id)}>
