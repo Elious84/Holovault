@@ -41,3 +41,5 @@ Score 0-100 sur six facteurs, tous issus du marché français :
 | Prix | 9 % | Niveau de prix (ni trop bas pour être un placement, ni trop haut pour être liquide) |
 
 Signaux : **Achat fort**, **Achat**, **À surveiller**, **Surchauffe** (hausse brutale récente), **Éviter**, **Sans cote FR**. Chaque fiche affiche le détail des facteurs et les raisons.
+
+La liquidité du score mesure des offres et leur dispersion. Le libellé ne promet plus une revente facile. Depuis la mise à jour du collecteur, les offres d’un vendeur identifié ne comptent qu’une fois par segment. Les coefficients restent identiques.

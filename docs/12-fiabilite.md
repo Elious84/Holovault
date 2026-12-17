@@ -5,3 +5,9 @@ Une offre est suivie par carte et identifiant eBay pendant sa présence dans les
 Le plafond de six heures suit la [licence API eBay, section sur la fraîcheur des annonces](https://developer.ebay.com/support/api-license-agreement). Le [filtre de localisation](https://developer.ebay.com/api-docs/buy/static/ref-buy-browse-filters.html) concerne l’article. La résidence du vendeur n’est pas établie.
 
 La page Sources et GET /api/quality comptent le dernier contrôle de chaque carte sur six heures. Une recherche parcourt au plus cinq pages de 200, dans le budget journalier partagé, nouvelles tentatives comprises. Si des pages manquent ou si la déduplication révèle moins de résultats que le total annoncé, les offres sont retirées. Le prix précédent garde sa date. Un incident réseau est signalé séparément dans la santé du fournisseur. Les résultats reçus sont comptés avant filtrage et les annonces retenues après filtrage, avant le calcul statistique.
+
+## Identité et indépendance
+
+Un numéro fractionnaire doit être unique et son dénominateur doit correspondre au total officiel si connu. Les variantes explicitement signalées comme reverse, première édition, dédicacées, estampillées ou cartes à erreur sont écartées de la cote standard. Un état contradictoire est écarté. Le titre ne garantit ni l’authenticité ni l’absence d’une variante non mentionnée.
+
+Pour un même segment, la cote retient le prix le moins cher de chaque vendeur identifié dans la réponse. Son nom ne quitte pas le traitement en mémoire. Deux vendeurs inconnus ne sont pas présumés identiques. Pour les bonnes affaires, le groupe de référence exige en plus le numéro complet, le même état précis, la même finition annoncée et, pour les cartes gradées, le même organisme et la même note (9 distinct de 9,5). Les vues générales conservent le groupe 9–9,5. L’absence de précision sur la finition forme un groupe à part.

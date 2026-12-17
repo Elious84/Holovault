@@ -1,5 +1,5 @@
 import { recordAlerts } from './alerts.ts';
-import { detectDeals } from './deals.ts';
+import { detectDeals, independentOffers } from './deals.ts';
 // Relevé des prix du marché français (eBay.fr) : quota journalier, priorités, coupe-circuit.
 // En cas d'échec, rien n'est effacé : les derniers relevés valides restent servis.
 import type { Card, Segment } from '../db/schema.ts';
@@ -97,7 +97,7 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
     for (const l of listings) for (const s of l.segments) bySeg.set(s, [...(bySeg.get(s) ?? []), l]);
     const stats: SnapshotInput[] = [];
     for (const seg of SEGMENTS) {
-      const ls = bySeg.get(seg) ?? [];
+      const ls = independentOffers(bySeg.get(seg) ?? []);
       if (!ls.length && seg !== 'raw') continue; // l'absence d'annonce non gradée est un relevé utile (offre nulle)
       stats.push({ segment: seg, offers_total: seg === 'raw' ? result.total : null, ...priceStats(ls.map((l) => l.price)) });
     }

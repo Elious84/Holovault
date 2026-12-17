@@ -3,10 +3,11 @@
 import type { Segment } from '../db/schema.ts';
 
 export interface EbayItemSummary {
- seller?: {feedbackScore?:number}; itemEndDate?:string;
+  seller?: { feedbackScore?: number; username?: string };
+  itemEndDate?: string;
   itemId: string;
   title: string;
-  price?: { value: string; currency: string; convertedFromCurrency?:string; convertedFromValue?:string };
+  price?: { value: string; currency: string; convertedFromCurrency?: string; convertedFromValue?: string };
   itemWebUrl?: string;
   condition?: string;
   conditionId?: string;
@@ -21,7 +22,9 @@ export interface CardQuery {
 }
 
 export interface ParsedListing {
- feedback?:number; endsAt?:string;
+  sellerKey?: string;
+  feedback?: number;
+  endsAt?: string;
   itemId: string;
   title: string;
   price: number;
@@ -34,27 +37,23 @@ export interface ParsedListing {
 }
 
 export const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[’'`]/g, "'")
-    .replace(/[-_]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’'`]/g, "'").replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Mots-clés des cartes « mécaniques » qui distinguent deux cartes du même Pokémon */
 const MECHANICS = ['ex', 'gx', 'v', 'vmax', 'vstar', 'v union', 'lv x', 'break', 'prime', 'tag team', 'radieux', 'obscur', 'brillant', 'mega', 'méga'];
 
 /** Langues autres que le français : l'annonce est écartée si l'une apparaît comme mot isolé */
-const FOREIGN = /\b(jap|japon|japonais|japonaise|japanese|japan|jp|jpn|anglais|anglaise|english|eng|chinois|chinoise|chinese|coreen|coreenne|korean|allemand|allemande|german|deutsch|italien|italienne|italian|espagnol|espagnole|spanish|portugais|portuguese|thai|indonesien|indonesian)\b/;
+const FOREIGN =
+  /\b(jap|japon|japonais|japonaise|japanese|japan|jp|jpn|anglais|anglaise|english|eng|chinois|chinoise|chinese|coreen|coreenne|korean|allemand|allemande|german|deutsch|italien|italienne|italian|espagnol|espagnole|spanish|portugais|portuguese|thai|indonesien|indonesian)\b/;
 const FRENCH = /\b(fr|vf|francais|francaise|version francaise|french)\b/;
 
 /** Annonces qui ne sont pas une carte seule et authentique */
-const EXCLUDED = /\b(lot|lots|proxy|proxies|custom|fake|faux|fausse|replique|replica|repro|reproduction|orica|fan art|fanart|metal|metallique|gold metal|jumbo|geante|oversize|booster|boosters|display|coffret|etb|blister|tin|pokebox|au choix|a choisir|choisissez|choix|pick|playset|code|digital|online|tcg live|sticker|autocollant|classeur|portfolio|sleeve|toploader|print|impression|poster|affiche|cosplay|figurine|peluche|plush)\b/;
+const EXCLUDED =
+  /\b(lot|lots|proxy|proxies|custom|fake|faux|fausse|replique|replica|repro|reproduction|orica|fan art|fanart|metal|metallique|gold metal|jumbo|geante|oversize|booster|boosters|display|coffret|etb|blister|tin|pokebox|au choix|a choisir|choisissez|choix|pick|playset|code|digital|online|tcg live|sticker|autocollant|classeur|portfolio|sleeve|toploader|print|impression|poster|affiche|cosplay|figurine|peluche|plush)\b/;
 
 const GRADERS = /\b(psa|pca|cgc|bgs|beckett|sgc|ace|ccc|collect aura|tag|ags|gma|mnt|ksa|gem mint)\b/;
-const GRADE = /\b(psa|pca|cgc|bgs|beckett|sgc|ace|ccc|collect aura|tag|ags|gma|mnt|ksa)\s*(?:gem\s*mint|mint|nm\s*mt|pristine|black label)?\s*(10|9\.5|9|8\.5|8|7\.5|7|6|5|4|3|2|1)(?![\d.])/;
+const GRADE =
+  /\b(psa|pca|cgc|bgs|beckett|sgc|ace|ccc|collect aura|tag|ags|gma|mnt|ksa)\s*(?:gem\s*mint|mint|nm\s*mt|pristine|black label)?\s*(10|9\.5|9|8\.5|8|7\.5|7|6|5|4|3|2|1)(?![\d.])/;
 const NEAR_MINT = /\b(nm|near mint|mint|neuf|neuve|parfait etat|comme neuf|comme neuve|etat neuf|sortie de booster|sortie booster|fresh pull)\b/;
 
 const stripZeros = (s: string) => s.replace(/^0+(?=\d)/, '');
@@ -79,7 +78,10 @@ export function isRelevant(titleRaw: string, q: CardQuery): boolean {
   const local = normalize(q.localId);
   const num = /^\d+$/.test(local) ? stripZeros(local) : local;
   const fractions = [...title.matchAll(/\b([a-z]{0,3}\d{1,3})\s*\/\s*([a-z]{0,3}\d{1,3})\b/g)];
-  if (fractions.length) return fractions.some((m) => stripZeros(m[1] as string) === num);
+  if (fractions.length) {
+    const m = fractions[0]!;
+    return fractions.length === 1 && stripZeros(m[1]!) === num && (!q.setTotal || Number(m[2]) === q.setTotal);
+  }
   return new RegExp(`(^|[^\\d.,])(#|n°|no\\.?\\s*)?0*${escapeRe(num)}(?![\\d.,]|\\s*(€|eur|euros|%|cm|mm|x\\b))`).test(title);
 }
 
@@ -97,7 +99,7 @@ export function isExcluded(titleRaw: string) {
 /** Grade lu dans le titre, ex. « PCA 10 », ou null. conditionId 2750 = gradée sur eBay. */
 export function gradeOf(titleRaw: string, conditionId?: string): { graded: boolean; label: string | null; value: number | null } {
   const t = normalize(titleRaw);
-  const m = t.match(GRADE);
+  const m = t.replace(/(\d),(\d)/g, '$1.$2').match(GRADE);
   if (m) return { graded: true, label: `${(m[1] as string).toUpperCase()} ${m[2]}`, value: Number(m[2]) };
   if (conditionId === '2750' || GRADERS.test(t)) return { graded: true, label: null, value: null };
   return { graded: false, label: null, value: null };
@@ -123,6 +125,17 @@ export function parseListings(items: EbayItemSummary[], q: CardQuery, languageFr
   const out: ParsedListing[] = [];
   const seen = new Set<string>();
   for (const it of items) {
+    if (!it.itemId || !it.title) continue;
+    const t = normalize(it.title);
+    if (
+      /\b(reverse|revers[e]? holo|1(?:ere|re|st)? edition|edition 1|premiere edition|first edition|shadowless|stamped|estampillee?|signee?|dedicacee?|misprint|erreur|reprint|copie|x\s*\d+|\d+\s*x|potentiel(?:le)?|probable|peut etre|ita|deu|esp|kor|cn|kr|us)\b/.test(
+        t,
+      )
+    )
+      continue;
+    if (NEAR_MINT.test(t) && /\b(non mint|pas neuve?|abimee?|pliee?|rayee?|played|poor|damaged|mp|hp|lp|good|excellent|bon etat)\b/.test(t)) continue;
+    if ((t.match(new RegExp(GRADERS.source, 'g')) ?? []).filter((g) => g !== 'gem mint').length > 1) continue;
+    if (it.itemWebUrl && !/^https:\/\/(?:www\.)?ebay\.(?:fr|com)\/itm\//i.test(it.itemWebUrl)) continue;
     if (!it.price || it.price.convertedFromCurrency || it.price.convertedFromValue || it.price.currency !== 'EUR') continue;
     const price = Number(it.price.value);
     if (!Number.isFinite(price) || price <= 0) continue;
@@ -135,13 +148,17 @@ export function parseListings(items: EbayItemSummary[], q: CardQuery, languageFr
     if (seen.has(it.itemId)) continue;
     seen.add(it.itemId);
     const seg = segmentsOf(it.title, it.conditionId);
+    if (it.conditionId === '4000' && seg.grade) continue;
+    if (it.conditionId === '2750' && !seg.grade) continue;
     out.push({
       itemId: it.itemId,
- feedback: it.seller?.feedbackScore, endsAt:it.itemEndDate,
+      sellerKey: it.seller?.username?.trim().toLowerCase() || undefined,
+      feedback: it.seller?.feedbackScore,
+      endsAt: it.itemEndDate,
       title: it.title,
       price,
       currency: 'EUR',
-      url: it.itemWebUrl || `https://www.ebay.fr/itm/${encodeURIComponent(it.itemId)}`,
+      url: it.itemWebUrl || `https://www.ebay.fr/itm/${encodeURIComponent(it.itemId.split('|')[1] || it.itemId)}`,
       condition: it.condition || null,
       segment: seg.primary,
       segments: seg.all,

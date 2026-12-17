@@ -4,7 +4,7 @@ import { normalize, priceStats, type ParsedListing } from '../providers/ebayPars
 export const DEFAULT_DISCOUNT = 15;
 export const freshSince = (now: number) => new Date(now - 6 * 3600000).toISOString();
 
-function comparableKey(l: ParsedListing, total: number | null, now: number) {
+export function comparableKey(l: ParsedListing, total: number | null, now: number) {
   const title = normalize(l.title);
   const numbers = [...title.matchAll(/\b[a-z]{0,3}\d+\s*\/\s*(\d+)\b/g)];
   if (!total || numbers.length !== 1 || Number(numbers[0]?.[1]) !== total) return;
@@ -17,12 +17,26 @@ function comparableKey(l: ParsedListing, total: number | null, now: number) {
     )
   )
     return;
+  const finish = /\bnon holo\b/.test(title) ? 'normal' : /\b(holo|holographique|holographic)\b/.test(title) ? 'holo' : 'inconnu';
   if (l.grade) {
-    if ((title.match(/\b(?:psa|pca|cgc|bgs|beckett|sgc|ace|ccc|collect aura|tag|ags|gma|mnt|ksa)\s*\d*/g)?.length ?? 0) !== 1 || /\d,\d/.test(title)) return;
-    return l.grade;
+    if ((title.match(/\b(?:psa|pca|cgc|bgs|beckett|sgc|ace|ccc|collect aura|tag|ags|gma|mnt|ksa)\s*\d*/g)?.length ?? 0) !== 1) return;
+    return l.grade + '|' + finish;
   }
-  if (l.segment === 'raw_nm' && !/\b(gradee?|gradation|psa|pca|bgs|cgc)\b/.test(title)) return 'raw_nm';
-  if (l.segment === 'raw' && /\btres bon etat\b/.test(title)) return 'tbe';
+  if (l.segment === 'raw_nm' && !/\b(gradee?|gradation|psa|pca|bgs|cgc)\b/.test(title))
+    return (/\bmint\b/.test(title) && !/\bnear mint\b/.test(title) ? 'mint' : 'raw_nm') + '|' + finish;
+  if (l.segment === 'raw' && /\btres bon etat\b/.test(title)) return 'tbe|' + finish;
+}
+
+// Une offre par vendeur connu : le prix le plus bas accessible à l’acheteur.
+// Deux identités absentes ne permettent pas de conclure à un vendeur commun.
+export function independentOffers(listings: ParsedListing[]) {
+  const bySeller = new Map<string, ParsedListing>();
+  for (const l of listings) {
+    const key = l.sellerKey ? 'seller:' + l.sellerKey : 'item:' + l.itemId;
+    const prev = bySeller.get(key);
+    if (!prev || l.price < prev.price) bySeller.set(key, l);
+  }
+  return [...bySeller.values()];
 }
 
 export function detectDeals(listings: ParsedListing[], total: number | null, now = Date.now()) {
@@ -32,7 +46,8 @@ export function detectDeals(listings: ParsedListing[], total: number | null, now
     if (key) groups.set(key, [...(groups.get(key) ?? []), l]);
   }
   const results: Omit<Deal, 'card_id' | 'captured_at'>[] = [];
-  for (const group of groups.values()) {
+  for (const offersByState of groups.values()) {
+    const group = independentOffers(offersByState);
     if (group.length < 6) continue;
     for (const l of group) {
       const { price_median: median, offers } = priceStats(group.filter((x) => x.itemId !== l.itemId).map((x) => x.price));

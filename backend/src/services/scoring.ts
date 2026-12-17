@@ -76,7 +76,7 @@ export function scoreCard(c: ScoreInput, now = Date.now()): ScoreResult {
     liquidity = clamp(liquidity - lerp(spread, 0.2, 1, 0, 25));
     if (spread > 0.8) warnings.push('Prix des annonces très dispersés');
   }
-  if (c.offers >= 15) reasons.push(`${c.offers} annonces françaises : carte facile à revendre`);
+  if (c.offers >= 15) reasons.push(`${c.offers} offres françaises observées, sans garantie de revente`);
   if (c.offers <= 2) warnings.push(`Seulement ${c.offers} annonce${c.offers > 1 ? 's' : ''} française${c.offers > 1 ? 's' : ''} : prix peu représentatif`);
 
   const rarity = RARITY[c.rarity ?? ''] ?? 45;
