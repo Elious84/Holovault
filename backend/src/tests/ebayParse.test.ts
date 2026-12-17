@@ -62,9 +62,16 @@ test('parseListings : marché français uniquement', () => {
     item('Dracaufeu ex 199/165', 305),
   ];
   const withAspect = parseListings(items, dracaufeu, true);
-  assert.deepEqual(withAspect.map((l) => l.price).sort((a, b) => a - b), [300, 305, 320, 900]);
+  assert.deepEqual(
+    withAspect.map((l) => l.price).sort((a, b) => a - b),
+    [300, 305, 320, 900],
+  );
   const titleOnly = parseListings(items, dracaufeu, false);
-  assert.deepEqual(titleOnly.map((l) => l.price).sort((a, b) => a - b), [300, 320, 900], 'sans filtre eBay, le titre doit annoncer le français');
+  assert.deepEqual(
+    titleOnly.map((l) => l.price).sort((a, b) => a - b),
+    [300, 320, 900],
+    'sans filtre eBay, le titre doit annoncer le français',
+  );
   assert.equal(withAspect.find((l) => l.price === 900)?.segment, 'graded_10');
 });
 
@@ -79,4 +86,12 @@ test('statistiques robustes', () => {
 test('requête de recherche', () => {
   assert.equal(buildQuery(dracaufeu), 'pokemon Dracaufeu ex 199');
   assert.equal(buildQuery({ name: 'Pikachu', localId: '025' }), 'pokemon Pikachu 25');
+});
+
+test('variantes régionales, préventes et défauts incompatibles avec NM', () => {
+  const q = { name: 'Miaouss', localId: '144', setTotal: 128 };
+  for (const suffix of ['d’Alola', 'de Galar', 'de Hisui', 'de Paldea', 'V', 'ex', '🇯🇵', 'précommande', 'pré-vente', 'coin blanc', 'défauts', '2 cartes']) {
+    assert.equal(parseListings([item('Miaouss 144/128 NM FR ' + suffix, 12)], q, true).length, 0, suffix);
+  }
+  assert.equal(isRelevant('Miaouss d’Alola 139/128 FR NM', { ...q, name: "Miaouss d'Alola", localId: '139' }), true);
 });

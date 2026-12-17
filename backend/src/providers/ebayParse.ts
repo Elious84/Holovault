@@ -53,7 +53,7 @@ const FRENCH = /\b(fr|vf|francais|francaise|version francaise|french)\b/;
 
 /** Annonces qui ne sont pas une carte seule et authentique */
 const EXCLUDED =
-  /\b(lot|lots|proxy|proxies|custom|fake|faux|fausse|replique|replica|repro|reproduction|orica|fan art|fanart|metal|metallique|gold metal|jumbo|geante|oversize|booster|boosters|display|coffret|etb|blister|tin|pokebox|au choix|a choisir|choisissez|choix|pick|playset|code|digital|online|tcg live|sticker|autocollant|classeur|portfolio|sleeve|toploader|print|impression|poster|affiche|cosplay|figurine|peluche|plush)\b/;
+  /\b(prevente|pre vente|precommande|pre commande|presale|pre order|preorder|reservation|reservee?|duo|bundle|\d+ cartes|lot|lots|proxy|proxies|custom|fake|faux|fausse|replique|replica|repro|reproduction|orica|fan art|fanart|metal|metallique|gold metal|jumbo|geante|oversize|booster|boosters|display|coffret|etb|blister|tin|pokebox|au choix|a choisir|choisissez|choix|pick|playset|code|digital|online|tcg live|sticker|autocollant|classeur|portfolio|sleeve|toploader|print|impression|poster|affiche|cosplay|figurine|peluche|plush)\b/;
 
 const GRADERS = /\b(psa|pca|cgc|bgs|beckett|sgc|ace|ccc|collect aura|tag|ags|gma|mnt|ksa|gem mint)\b/;
 const GRADE =
@@ -66,6 +66,11 @@ const stripZeros = (s: string) => s.replace(/^0+(?=\d)/, '');
 export function isRelevant(titleRaw: string, q: CardQuery): boolean {
   const title = normalize(titleRaw);
   const name = normalize(q.name);
+  // Même numéro possible sur deux variantes. Les indices explicites doivent concorder.
+  for (const marker of ['alola', 'galar', 'hisui', 'paldea', 'mega', 'obscur', 'radieux', 'brillant', 'vmax', 'vstar', 'v', 'ex', 'gx', 'break']) {
+    const pattern = new RegExp('\\b' + marker + '\\b');
+    if (pattern.test(title) !== pattern.test(name)) return false;
+  }
   const words = name.split(' ').filter((w) => w.length > 0);
   const mech = words.filter((w) => MECHANICS.includes(w));
   const core = words.filter((w) => !MECHANICS.includes(w) && w.length > 1);
@@ -131,13 +136,20 @@ export function parseListings(items: EbayItemSummary[], q: CardQuery, languageFr
   for (const it of items) {
     if (!it.itemId || !it.title) continue;
     const t = normalize(it.title);
+    if (/🇬🇧|🇺🇸|🇩🇪|🇮🇹|🇰🇷|🇨🇳|🇪🇸|🇯🇵/.test(t)) continue;
     if (
       /\b(reverse|revers[e]? holo|1(?:ere|re|st)? edition|edition 1|premiere edition|first edition|shadowless|stamped|estampillee?|signee?|dedicacee?|misprint|erreur|reprint|copie|x\s*\d+|\d+\s*x|potentiel(?:le)?|probable|peut etre|ita|deu|esp|kor|cn|kr|us)\b/.test(
         t,
       )
     )
       continue;
-    if (NEAR_MINT.test(t) && /\b(non mint|pas neuve?|abimee?|pliee?|rayee?|played|poor|damaged|mp|hp|lp|good|excellent|bon etat)\b/.test(t)) continue;
+    if (
+      NEAR_MINT.test(t) &&
+      /\b(blanchiment|blanchi[es]*|defauts?|traces?|rayures?|coins? blancs?|pliures?|non mint|pas neuve?|abimee?|pliee?|rayee?|played|poor|damaged|mp|hp|lp|good|excellent|bon etat)\b/.test(
+        t,
+      )
+    )
+      continue;
     if ((t.match(new RegExp(GRADERS.source, 'g')) ?? []).filter((g) => g !== 'gem mint').length > 1) continue;
     if (it.itemWebUrl && !/^https:\/\/(?:www\.)?ebay\.(?:fr|com)\/itm\//i.test(it.itemWebUrl)) continue;
     if (!it.price || it.price.convertedFromCurrency || it.price.convertedFromValue || it.price.currency !== 'EUR') continue;
