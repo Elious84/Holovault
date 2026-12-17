@@ -193,6 +193,7 @@ export type UserUpdate = Updateable<UsersTable>;
 export type PriceLatest = Selectable<PriceLatestTable>;
 export type WatchItem = Selectable<WatchlistTable>;
 export interface Deal {
+  shipping:number|null;delivery_zip:string|null;
   evidence:string|null;
   card_id: string;
   item_id: string;

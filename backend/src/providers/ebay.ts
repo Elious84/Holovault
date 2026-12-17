@@ -39,10 +39,16 @@ export class EbayClient {
       clientSecret: string;
       apiBase: string;
       categoryId: string;
+      deliveryZip?: string;
       onCall?: () => void;
     },
   ) {}
 
+  private shippingHeaders() {
+    const headers: Record<string, string> = {};
+    if (this.opts.deliveryZip) headers['X-EBAY-C-ENDUSERCTX'] = 'contextualLocation=' + encodeURIComponent('country=FR,zip=' + this.opts.deliveryZip);
+    return headers;
+  }
   private async getToken() {
     if (this.token && this.token.exp > Date.now()) return this.token.value;
     const basic = Buffer.from(`${this.opts.clientId}:${this.opts.clientSecret}`).toString('base64');
@@ -77,6 +83,7 @@ export class EbayClient {
           Authorization: `Bearer ${await this.getToken()}`,
           'X-EBAY-C-MARKETPLACE-ID': EBAY_MARKETPLACE,
           'Accept-Language': 'fr-FR',
+          ...this.shippingHeaders(),
         },
         onAttempt: this.opts.onCall,
       });
@@ -93,7 +100,7 @@ export class EbayClient {
     return {
       nextOffset: d.next ? offset + 200 : undefined,
       total: d.total ?? d.itemSummaries?.length ?? 0,
-      items: d.itemSummaries ?? [],
+      items: (d.itemSummaries ?? []).map((item) => ({ ...item, deliveryZip: this.opts.deliveryZip })),
       aspects: (d.refinement?.aspectDistributions ?? []).map((a) => ({
         name: a.localizedAspectName,
         values: (a.aspectValueDistributions ?? []).map((v) => ({ value: v.localizedAspectValue, count: v.matchCount })),

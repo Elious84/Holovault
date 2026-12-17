@@ -161,6 +161,7 @@ export function useWatchMutations() {
 }
 
 export interface Deal {
+  shipping:number|null;delivery_zip:string|null;
   confidence:import('./types').Confidence|null;
   card_id: string;
   item_id: string;

@@ -72,6 +72,7 @@ const schema = z.object({
   TCGDEX_API_BASE: z.string().url().default('https://api.tcgdex.net/v2/fr'),
 
   // eBay France (prix du marché français)
+  EBAY_DELIVERY_ZIP:z.string().regex(/^\d{5}$/).optional(),
   EBAY_CLIENT_ID: z.string().optional(),
   EBAY_CLIENT_SECRET: z.string().optional(),
   EBAY_API_BASE: z.string().url().default('https://api.ebay.com'),

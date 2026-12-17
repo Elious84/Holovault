@@ -1,4 +1,5 @@
-import {ConfidenceDetails} from '../components/cards/ConfidenceDetails';
+import { ConfidenceDetails } from '../components/cards/ConfidenceDetails';
+import { MarginCalculator } from './MarginCalculator';
 import { download } from '../lib/csv';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useDeals, useMeta } from '../api/queries';
@@ -30,12 +31,29 @@ export default function Deals() {
               size="sm"
               onClick={() =>
                 download('affaires', [
-                  ['Carte', 'Extension', 'État', 'Prix EUR', 'Médiane EUR', 'Remise %', 'Autres offres', 'Relevé UTC', 'Annonce', 'Lien eBay'],
+                  [
+                    'Carte',
+                    'Extension',
+                    'État',
+                    'Prix EUR',
+                    'Port EUR',
+                    'Destination FR',
+                    'Prix livré EUR',
+                    'Médiane EUR',
+                    'Remise %',
+                    'Autres offres',
+                    'Relevé UTC',
+                    'Annonce',
+                    'Lien eBay',
+                  ],
                   ...query.data.items.map((d) => [
                     d.name,
                     d.extension,
                     SEGMENTS[d.segment].label,
                     d.price,
+                    d.shipping,
+                    d.delivery_zip,
+                    d.shipping == null ? null : Math.round((d.price + d.shipping) * 100) / 100,
                     d.median,
                     Number(d.discount.toFixed(2)),
                     d.offers,
@@ -91,7 +109,7 @@ export default function Deals() {
               </select>
             </label>
             <label>
-              Budget max. (€)
+              Max. hors port (€)
               <input {...fields('max')} type="number" min="0" step=".01" placeholder="Illimité" />
             </label>
             <label>
@@ -131,10 +149,12 @@ export default function Deals() {
                 <p className="text-sm text-muted break-words">{d.title}</p>
                 <p className="text-xs text-muted">
                   {SEGMENTS[d.segment].label} · {dateTime(d.captured_at)}
-                </p><ConfidenceDetails value={d.confidence}/>
+                </p>
+                <ConfidenceDetails value={d.confidence} />
               </div>
               <div className="tnum">
                 <strong className="text-xl">{eur(d.price, 2)}</strong> <span className="text-up">{pct(-d.discount / 100)}</span>
+                <div className="text-sm">{d.shipping == null ? 'Port inconnu' : eur(d.price + d.shipping, 2) + ' livré · ' + d.delivery_zip}</div>
                 <div className="text-sm text-muted">
                   Médiane {eur(d.median, 2)} · {d.offers} offres
                 </div>
@@ -142,6 +162,7 @@ export default function Deals() {
               <a className="rounded-full bg-volt px-4 py-3 font-bold text-black" href={d.url} target="_blank" rel="noopener noreferrer">
                 Voir sur eBay ↗
               </a>
+              <MarginCalculator deal={d} />
             </article>
           ))}
         </Panel>

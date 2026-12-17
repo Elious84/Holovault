@@ -62,6 +62,8 @@ export function detectDeals(listings: ParsedListing[], total: number | null, now
         title: l.title,
         url: l.url,
         price: l.price,
+        shipping: l.shipping ?? null,
+        delivery_zip: l.deliveryZip ?? null,
         median,
         offers,
         discount: ((median - l.price) * 100) / median,

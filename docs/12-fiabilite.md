@@ -26,3 +26,9 @@ La note décrit les données et ne filtre pas les alertes. Chaque composante est
 | Historique | 10 | Nombre de jours UTC avec médiane non simulée sur les 30 jours précédents, divisé par 30 |
 
 Pour une annonce, les cinq premières composantes portent sur ses comparables hors candidat. L’historique reste celui du segment de la carte, qui peut être plus large que le groupe de comparaison. Les relevés antérieurs à cette version n’ont pas les métadonnées nécessaires. La note ne représente ni une probabilité ni une authentification.
+
+## Livraison et simulation
+
+Définir EBAY_DELIVERY_ZIP dans backend/.env avec un code postal français de référence **public** à cinq chiffres. Il est envoyé à eBay dans [contextualLocation](https://developer.ebay.com/api-docs/buy/api-browse.html) et affiché avec le prix livré. Le port retenu est le moins cher annoncé pour cette destination en euros natifs. Sans destination ou sans tarif exploitable, le port reste inconnu. Le budget, la cote et la remise restent hors port.
+
+Le simulateur de /bonnes-affaires calcule en centimes. Coût total = annonce + port entrant + frais acheteur. Marge simulée = revente saisie − commission sur cette revente − frais fixes − emballage − port sortant − coût total. Le prix d’achat maximal hors port retranche également la marge visée du produit net de la vente, après prise en compte du port entrant et des frais acheteur. Le résultat dépend de toutes les hypothèses saisies. Aucune vente réalisée ne se déduit de ce calcul.

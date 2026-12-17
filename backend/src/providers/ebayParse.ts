@@ -3,6 +3,8 @@
 import type { Segment } from '../db/schema.ts';
 
 export interface EbayItemSummary {
+  deliveryZip?: string;
+  shippingOptions?: { shippingCost?: EbayItemSummary['price']; type?: string }[];
   seller?: { feedbackScore?: number; username?: string };
   itemEndDate?: string;
   itemId: string;
@@ -22,6 +24,8 @@ export interface CardQuery {
 }
 
 export interface ParsedListing {
+  shipping?: number | null;
+  deliveryZip?: string;
   sellerKey?: string;
   feedback?: number;
   endsAt?: string;
@@ -152,6 +156,8 @@ export function parseListings(items: EbayItemSummary[], q: CardQuery, languageFr
     if (it.conditionId === '2750' && !seg.grade) continue;
     out.push({
       itemId: it.itemId,
+      shipping: it.deliveryZip ? shippingFor(it.shippingOptions) : null,
+      deliveryZip: it.deliveryZip,
       sellerKey: it.seller?.username?.trim().toLowerCase() || undefined,
       feedback: it.seller?.feedbackScore,
       endsAt: it.itemEndDate,
@@ -217,4 +223,16 @@ function escapeRe(s: string) {
 export function buildQuery(q: CardQuery) {
   const local = /^\d+$/.test(q.localId) ? stripZeros(q.localId) : q.localId;
   return `pokemon ${q.name.replace(/[-_]/g, ' ')} ${local}`.replace(/\s+/g, ' ').trim();
+}
+
+/** Coût annoncé pour la destination de référence. Aucune conversion ni retrait local. */
+export function shippingFor(options: EbayItemSummary['shippingOptions']) {
+  const amounts: number[] = [];
+  for (const { shippingCost: c, type } of options ?? []) {
+    if ((type && type !== 'SHIPPING') || !c || c.currency !== 'EUR' || c.convertedFromCurrency || c.convertedFromValue || !/^\d+(?:\.\d{1,2})?$/.test(c.value))
+      continue;
+    const n = Number(c.value);
+    if (Number.isFinite(n)) amounts.push(n);
+  }
+  return amounts.length ? Math.min(...amounts) : null;
 }

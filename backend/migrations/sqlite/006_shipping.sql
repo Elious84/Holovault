@@ -1,0 +1,2 @@
+ALTER TABLE deals ADD COLUMN shipping DOUBLE PRECISION;
+ALTER TABLE deals ADD COLUMN delivery_zip TEXT;

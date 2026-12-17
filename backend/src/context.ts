@@ -48,7 +48,7 @@ export function createContext(config: Config, handle: DbHandle) {
           clientId: config.EBAY_CLIENT_ID as string,
           clientSecret: config.EBAY_CLIENT_SECRET as string,
           apiBase: config.EBAY_API_BASE,
-          categoryId: config.EBAY_CATEGORY_ID,
+          categoryId: config.EBAY_CATEGORY_ID, deliveryZip:config.EBAY_DELIVERY_ZIP,
           onCall: () => onEbayCall(),
         })
       : null;
