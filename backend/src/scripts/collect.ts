@@ -1,4 +1,4 @@
-// npm run collect — un passage complet du relevé, puis arrêt. Lancé toutes les 30 min par GitHub Actions
+// npm run collect — un passage complet du relevé, puis arrêt. Lancé toutes les 15 min par GitHub Actions
 // (.github/workflows/collect.yml) en ligne, où le serveur Render peut dormir sans interrompre l'historique.
 //  1. catalogue TCGdex si le dernier import date de plus de CATALOG_REFRESH_HOURS ;
 //  2. cycle de prix eBay.fr (quota réparti sur la journée, cartes jamais relevées d'abord) + indice ;
@@ -19,7 +19,7 @@ try {
   if ((await ctx.repos.cards.count()) === 0 || age > config.CATALOG_REFRESH_HOURS * 3600e3) await ctx.scheduler.jobs.catalog();
 
   const r = await ctx.scheduler.jobs.market();
-  if (r && r.status === 'error') exitCode = 1;
+  if (!r || r.status === 'error' || (r.status==='skipped'&&r.reason==='ebay_non_configure')) exitCode = 1;
   if (new Date().getUTCMinutes() < 30 && new Date().getUTCHours() === 3) await ctx.scheduler.jobs.housekeeping();
   else await ctx.repos.users.purgeExpiredSessions();
 } catch (e) {

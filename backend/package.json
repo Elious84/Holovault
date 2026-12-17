@@ -8,6 +8,7 @@
     "test": "node --import tsx --test --test-concurrency=1 src/tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --env-file-if-exists=.env --import tsx src/db/migrate.ts",
+    "smoke": "node --import tsx src/scripts/smoke.ts",
     "check:ebay": "node --env-file-if-exists=.env --import tsx src/scripts/checkEbay.ts",
     "collect": "node --env-file-if-exists=.env --import tsx src/scripts/collect.ts",
     "demo:build": "node --env-file-if-exists=.env --import tsx src/scripts/demo.ts",

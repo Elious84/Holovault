@@ -67,6 +67,8 @@ export function createScheduler(d: SchedulerDeps) {
 
     market: () =>
       exclusive('market', async () => {
+        if (d.config.DATABASE_URL && !(await d.providers.claimMarket(Date.now(), d.config.MARKET_REFRESH_MINUTES)))
+          return { status: 'skipped' as const, reason: 'cycle_recent' as const };
         await d.prices.purgeExpired();
         const r = await d.priceRefresh.runCycle();
         lastCycle = { ...r, at: new Date().toISOString() };
@@ -108,6 +110,18 @@ export function createScheduler(d: SchedulerDeps) {
     requestCard,
     state: () => ({ running: [...running], nextMarketAt, lastCycle }),
 
+    startFallback() {
+      if (!d.config.DATABASE_URL || !d.config.ebayConfigured || d.config.DEMO_MODE) return;
+      const check = async () => {
+        const last = await d.providers.lastJob('market');
+        if (!last || Date.now() - Date.parse(last.started_at) >= d.config.MARKET_REFRESH_MINUTES * 60000) await jobs.market();
+      };
+      const tick = () => void check().catch((e) => log.error('Secours de collecte', e));
+      const timer = setInterval(tick, 60000);
+      timer.unref();
+      timers.push(timer);
+      tick();
+    },
     async start() {
       await d.providers.closeStaleJobs();
       const marketMs = d.config.MARKET_REFRESH_MINUTES * 6e4;

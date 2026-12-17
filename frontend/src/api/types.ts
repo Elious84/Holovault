@@ -155,6 +155,7 @@ export interface Job {
 }
 
 export interface Status {
+ cadence?:{covered:number;expected:number;late:boolean};
   /** Base de démonstration : historique simulé */
   demo?: boolean;
   serverTime: string;

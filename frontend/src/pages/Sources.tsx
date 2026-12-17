@@ -164,6 +164,7 @@ export default function Sources() {
                 : `${s.lastCycle.refreshed} cartes, ${s.lastCycle.failed} échecs, ${s.lastCycle.calls} appels · ${ago(s.lastCycle.at)}`
               : 'pas encore exécuté depuis le démarrage'}
           </dd>
+          {s.cadence&&!s.demo&&<><dt className="text-muted">Créneaux couverts sur 24 h</dt><dd className={s.cadence.late?'text-ember':''}>{s.cadence.covered} / {s.cadence.expected} {s.cadence.late?'· collecte en retard':''}</dd></>}
           <dt className="text-muted">Prochain cycle</dt>
           <dd>{s.nextMarketAt ? dateTime(s.nextMarketAt) : '—'}</dd>
         </dl>

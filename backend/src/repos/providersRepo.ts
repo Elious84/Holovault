@@ -82,6 +82,23 @@ export function providersRepo(db: DB) {
         .execute();
     },
 
+    async claimMarket(now: number, minutes: number) {
+      const at = new Date(now).toISOString();
+      const row = { provider: 'internal', key: 'market_slot', value: at, updated_at: at };
+      return !!(await db
+        .insertInto('provider_meta')
+        .values(row)
+        .onConflict((o) =>
+          o
+            .columns(['provider', 'key'])
+            .doUpdateSet(row)
+            .where('provider_meta.updated_at', '<=', new Date(now - minutes * 60000).toISOString()),
+        )
+        .returning('key')
+        .executeTakeFirst());
+    },
+    recentJobs: (since: string) =>
+      db.selectFrom('job_runs').selectAll().where('job', '=', 'market').where('started_at', '>=', since).orderBy('started_at', 'desc').execute(),
     async startJob(job: string) {
       const r = await db
         .insertInto('job_runs')
@@ -111,6 +128,7 @@ export function providersRepo(db: DB) {
         .updateTable('job_runs')
         .set({ status: 'error', finished_at: new Date().toISOString(), details: JSON.stringify({ error: 'interrompue (redémarrage)' }) })
         .where('status', '=', 'running')
+        .where('started_at', '<', new Date(Date.now() - 3600000).toISOString())
         .execute();
     },
   };

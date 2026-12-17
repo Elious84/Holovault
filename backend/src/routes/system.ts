@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { ApiError, parse } from '../http/errors.ts';
+import { cadence } from '../services/cadence.ts';
 import { PROVIDER } from '../services/priceRefresh.ts';
 
 export function systemRouter(ctx: AppContext) {
@@ -11,7 +12,7 @@ export function systemRouter(ctx: AppContext) {
 
   // Sonde légère (Render, surveillance) : ne touche pas à la base
   r.get('/health', (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, version: process.env.RENDER_GIT_COMMIT?.slice(0, 12) ?? 'local' });
   });
 
   r.get('/status', async (_req, res) => {
@@ -30,9 +31,10 @@ export function systemRouter(ctx: AppContext) {
       ? { status: lastMarket.status, ...(lastMarket.details ? (JSON.parse(lastMarket.details) as object) : {}), at: lastMarket.finished_at }
       : null;
     const lastCycle = s.lastCycle && (!dbCycle || s.lastCycle.at >= dbCycle.at) ? s.lastCycle : dbCycle;
-    const nextMarketAt =
-      s.nextMarketAt ?? (lastMarket ? new Date(Math.max(Date.now(), Date.parse(lastMarket.started_at) + config.MARKET_REFRESH_MINUTES * 6e4)).toISOString() : null);
+    const checks = cadence(await repos.providers.recentJobs(new Date(Date.now() - 86400000).toISOString()), config.MARKET_REFRESH_MINUTES);
+    const nextMarketAt = s.nextMarketAt;
     res.json({
+      cadence: checks,
       demo: config.DEMO_MODE,
       serverTime: new Date().toISOString(),
       refreshMinutes: config.MARKET_REFRESH_MINUTES,

@@ -23,6 +23,7 @@ const server = app.listen(config.PORT, config.HOST, () => {
 });
 
 if (config.SCHEDULER_ENABLED) await ctx.scheduler.start();
+else if(config.NODE_ENV==="production"&&config.MARKET_FALLBACK)ctx.scheduler.startFallback();
 
 async function shutdown(signal: string) {
   log.info(`arrêt (${signal})`);

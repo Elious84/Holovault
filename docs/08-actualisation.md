@@ -26,3 +26,11 @@ Ordre de priorité : cartes suivies par au moins un utilisateur (si leur relevé
 ## Temps réel côté navigateur
 
 Le backend publie des événements SSE (`/api/events`). À chaque `market:updated`, le frontend recharge les données de marché seulement — la session, la collection en cours d'édition et la position de défilement sont conservées. Si le flux est coupé, un rechargement de secours a lieu toutes les 5 minutes. La date et l'heure du dernier relevé sont toujours visibles (en-tête, tableau de bord, fiches).
+
+### V2.1
+
+GitHub Actions et le serveur PostgreSQL se partagent un créneau atomique. En production, si le planificateur est désactivé, le serveur éveillé contrôle chaque minute si un cycle manque (désactivation par MARKET_FALLBACK=false). Aucun réveil artificiel. Un processus arrêté libère son créneau par expiration. /sources dénombre les tranches glissantes couvertes par un cycle réussi ou partiel et signale deux intervalles sans résultat. Le cron externe ne garantit pas une heure de passage. /api/health renvoie la révision Render.
+
+Le collecteur utilise les secrets GitHub DATABASE_URL, EBAY_CLIENT_ID et EBAY_CLIENT_SECRET. SMTP_HOST, SMTP_USER, SMTP_PASS et SMTP_FROM sont facultatifs. SMTP_PORT et EBAY_DELIVERY_ZIP sont des variables publiques. Aligner ces paramètres sur Render. Aucun secret ne doit figurer dans le dépôt.
+
+Lancer npm run smoke --prefix backend après déploiement. La sonde échoue sur une route absente, un serveur en démo ou un retard de plus de deux intervalles. Définir EXPECT_REVISION avec le SHA complet pour vérifier aussi la version. Une sauvegarde Supabase doit être restaurée sur une instance isolée, avec collecteur et envois désactivés. Ne pas publier de copie de production dans GitHub.

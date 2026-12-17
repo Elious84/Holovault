@@ -47,6 +47,7 @@ const schema = z.object({
   DEMO_MODE: bool.default(false),
 
   // Planificateur
+  MARKET_FALLBACK:bool.default(true),
   SCHEDULER_ENABLED: bool.default(true),
   MARKET_REFRESH_MINUTES: z.coerce.number().min(1).max(1440).default(5),
   CATALOG_REFRESH_HOURS: z.coerce.number().min(1).max(720).default(24),
