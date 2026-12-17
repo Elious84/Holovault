@@ -3,6 +3,7 @@
 import type { Segment } from '../db/schema.ts';
 
 export interface EbayItemSummary {
+ seller?: {feedbackScore?:number}; itemEndDate?:string;
   itemId: string;
   title: string;
   price?: { value: string; currency: string };
@@ -20,6 +21,7 @@ export interface CardQuery {
 }
 
 export interface ParsedListing {
+ feedback?:number; endsAt?:string;
   itemId: string;
   title: string;
   price: number;
@@ -135,6 +137,7 @@ export function parseListings(items: EbayItemSummary[], q: CardQuery, languageFr
     const seg = segmentsOf(it.title, it.conditionId);
     out.push({
       itemId: it.itemId,
+ feedback: it.seller?.feedbackScore, endsAt:it.itemEndDate,
       title: it.title,
       price,
       currency: 'EUR',

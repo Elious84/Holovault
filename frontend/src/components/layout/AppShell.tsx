@@ -11,6 +11,7 @@ const NAV = [
   { to: '/', label: 'Marché', icon: '📈', end: true },
   { to: '/explorer', label: 'Explorer', icon: '🧭' },
   { to: '/comparer', label: 'Comparer', icon: '⚖️' },
+  { to: '/bonnes-affaires', label: 'Affaires', icon: '🏷️' },
   { to: '/collection', label: 'Collection', icon: '⭐' },
 ];
 
@@ -35,7 +36,7 @@ function Freshness() {
     <Link
       to="/sources"
       title={s ? `Dernier relevé : ${dateTime(last)} · relevé toutes les ${s.refreshMinutes} min${connected ? ' · mises à jour en direct' : ''}` : undefined}
-      className="hidden items-center gap-2 rounded-full border border-line bg-white/5 px-3 py-1.5 text-[13px] text-muted transition hover:border-line-2 hover:text-ink lg:flex"
+      className="hidden items-center gap-2 rounded-full border border-line bg-white/5 px-3 py-1.5 text-[13px] text-muted transition hover:border-line-2 hover:text-ink xl:flex"
     >
       <span
         className={cx('size-2 rounded-full', tone === 'ok' && 'bg-up shadow-[0_0_10px_var(--color-up)]', tone === 'warn' && 'bg-ember', tone === 'dim' && 'bg-dim', connected && tone === 'ok' && 'animate-[pulse-dot_1.8s_infinite]')}
@@ -139,7 +140,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <footer className="border-t border-line px-5 pt-7 pb-28 text-center text-[13px] text-muted md:pb-10">
         <p>
-          Prix : <b className="text-ink">eBay.fr</b> (annonces à prix fixe de vendeurs en France, cartes en français) · Catalogue et visuels : <b className="text-ink">TCGdex</b> ·{' '}
+          Prix : <b className="text-ink">eBay.fr</b> (prix demandés hors port, annonces actives à prix fixe de vendeurs en France, cartes en français) · Catalogue et visuels : <b className="text-ink">TCGdex</b> ·{' '}
           <Link to="/methode" className="text-volt hover:underline">
             Méthode
           </Link>{' '}
@@ -151,13 +152,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <p className="mt-1 text-dim">Projet de fan non officiel, sans lien avec The Pokémon Company, Nintendo, eBay ou TCGdex. Les analyses ne sont pas des conseils financiers.</p>
       </footer>
 
-      <nav aria-label="Navigation mobile" className="fixed bottom-3 left-1/2 z-50 flex -translate-x-1/2 gap-1 rounded-full border border-line-2 bg-[rgb(15_20_55/0.92)] p-1.5 shadow-2xl backdrop-blur-xl md:hidden">
+      <nav aria-label="Navigation mobile" className="fixed bottom-3 left-1/2 z-50 flex w-[96%] max-w-md -translate-x-1/2 gap-1 rounded-full border border-line-2 bg-[rgb(15_20_55/0.92)] p-1.5 shadow-2xl backdrop-blur-xl md:hidden">
         {NAV.map((n) => (
           <NavLink
             key={n.to}
             to={n.to}
             end={n.end}
-            className={({ isActive }) => cx('flex flex-col items-center rounded-full px-3.5 py-1.5 text-[11px] font-bold', isActive ? 'bg-volt text-[#1a1300]' : 'text-muted')}
+            className={({ isActive }) => cx('flex flex-col items-center rounded-full flex-1 px-1 py-1.5 text-[10px] font-bold', isActive ? 'bg-volt text-[#1a1300]' : 'text-muted')}
           >
             <span aria-hidden className="text-base leading-tight">
               {n.icon}

@@ -7,6 +7,7 @@ import { Button, EmptyState, Skeleton } from './components/ui/primitives';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Explore = lazy(() => import('./pages/Explore'));
 const CardPage = lazy(() => import('./pages/CardPage'));
+const Deals = lazy(() => import("./pages/Deals"));
 const Compare = lazy(() => import('./pages/Compare'));
 const Collection = lazy(() => import('./pages/Collection'));
 const Login = lazy(() => import('./pages/Login'));
@@ -44,6 +45,7 @@ export default function App() {
             <Route path="/explorer" element={<Explore />} />
             <Route path="/carte/:id" element={<CardPage />} />
             <Route path="/comparer" element={<Compare />} />
+            <Route path="/bonnes-affaires" element={<Deals />} />
             <Route path="/collection" element={<Collection />} />
             <Route path="/connexion" element={<Login />} />
             <Route path="/compte" element={<Account />} />

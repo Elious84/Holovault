@@ -159,6 +159,7 @@ export interface WatchlistTable {
 }
 
 export interface Database {
+  deals: Deal;
   sets: SetsTable;
   cards: CardsTable;
   price_snapshots: PriceSnapshotsTable;
@@ -182,3 +183,16 @@ export type User = Selectable<UsersTable>;
 export type UserUpdate = Updateable<UsersTable>;
 export type PriceLatest = Selectable<PriceLatestTable>;
 export type WatchItem = Selectable<WatchlistTable>;
+export interface Deal {
+  card_id: string;
+  item_id: string;
+  segment: Segment;
+  title: string;
+  url: string;
+  price: number;
+  median: number;
+  offers: number;
+  discount: number;
+  captured_at: string;
+  ends_at: string | null;
+}

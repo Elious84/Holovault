@@ -1,3 +1,4 @@
+import {detectDeals} from "./deals.ts";
 // Relevé des prix du marché français (eBay.fr) : quota journalier, priorités, coupe-circuit.
 // En cas d'échec, rien n'est effacé : les derniers relevés valides restent servis.
 import type { Card, Segment } from '../db/schema.ts';
@@ -91,7 +92,7 @@ export function createPriceRefresh({ ebay, cards, prices, providers, config, now
         .slice(0, SAMPLE_PER_SEGMENT)
         .map((l) => ({ item_id: l.itemId, segment: seg, title: l.title, price: l.price, currency: l.currency, url: l.url, condition: l.condition, grade: l.grade })),
     );
-    await prices.saveRefresh(card.id, capturedAt, lang ? 'aspect' : 'title', stats, sample);
+    await prices.saveRefresh(card.id, capturedAt, lang ? 'aspect' : 'title', stats, sample, detectDeals(listings,query.setTotal,Date.parse(capturedAt)));
     const status = listings.length ? 'ok' : 'no_listings';
     await cards.markChecked(card.id, status, capturedAt);
     return { listings: listings.length, status };

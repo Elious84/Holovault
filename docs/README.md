@@ -13,3 +13,5 @@
 | [09-ListTodo.md](09-ListTodo.md) | Ce qui reste à faire / pistes |
 
 Démarrage rapide : voir le [README](../README.md) à la racine.
+
+[10 — Bonnes affaires](10-bonnes-affaires.md)

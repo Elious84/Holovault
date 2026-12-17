@@ -12,6 +12,7 @@ import { createContext } from '../context.ts';
 import { createApp } from '../app.ts';
 
 export interface FakeState {
+  listings?: [string,number,string?][];
   ebayMode: 'ok' | 'down' | 'unauthorized';
   ebayCalls: number;
   aspectSeen: string[];
@@ -53,7 +54,7 @@ export async function startFakes(state: FakeState) {
       if (state.ebayMode === 'down') return json(503, { errors: [] });
       if (req.headers['x-ebay-c-marketplace-id'] !== 'EBAY_FR') return json(400, { error: 'marketplace' });
       state.aspectSeen.push(url.searchParams.get('aspect_filter') ?? '');
-      const rows = LISTINGS[url.searchParams.get('q') ?? ''] ?? [];
+      const rows = state.listings ?? LISTINGS[url.searchParams.get('q') ?? ''] ?? [];
       return json(200, {
         total: rows.length,
         itemSummaries: rows.map(([title, price, conditionId], i) => ({

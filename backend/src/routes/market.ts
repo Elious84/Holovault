@@ -1,3 +1,5 @@
+import { DEFAULT_DISCOUNT, freshSince } from '../services/deals.ts';
+import { SEGMENTS } from '../db/schema.ts';
 // Marché global : indicateurs, indice historique, plus fortes hausses/baisses, cartes les plus consultées.
 import { Router } from 'express';
 import { z } from 'zod';
@@ -14,6 +16,21 @@ const MIN_PRICE_MOVERS = 2;
 export function marketRouter(ctx: AppContext) {
   const r = Router();
   const { repos, view } = ctx;
+  r.get('/deals', async (req, res) => {
+    const q = parse(
+      z.object({
+        set: z.string().optional(),
+        rarity: z.string().optional(),
+        segment: z.enum(SEGMENTS).optional(),
+        max: z.coerce.number().nonnegative().optional(),
+        discount: z.coerce.number().min(0).max(100).default(DEFAULT_DISCOUNT),
+        sort: z.enum(['price', 'discount', 'recent']).default('discount'),
+      }),
+      req.query,
+    );
+    const now = Date.now();
+    res.json({ items: await repos.prices.deals(q, freshSince(now), new Date(now).toISOString()) });
+  });
 
   r.get('/market/overview', async (req, res) => {
     const q = parse(z.object({ movers: z.enum(['24h', '7d', '30d']).default('7d') }), req.query);
@@ -61,12 +78,21 @@ export function marketRouter(ctx: AppContext) {
       signals,
       movers: {
         period: q.movers,
-        up: [...movers].filter((x) => (x.price[key] as number) > 0).sort((a, b) => (b.price[key] as number) - (a.price[key] as number)).slice(0, 8),
-        down: [...movers].filter((x) => (x.price[key] as number) < 0).sort((a, b) => (a.price[key] as number) - (b.price[key] as number)).slice(0, 8),
+        up: [...movers]
+          .filter((x) => (x.price[key] as number) > 0)
+          .sort((a, b) => (b.price[key] as number) - (a.price[key] as number))
+          .slice(0, 8),
+        down: [...movers]
+          .filter((x) => (x.price[key] as number) < 0)
+          .sort((a, b) => (a.price[key] as number) - (b.price[key] as number))
+          .slice(0, 8),
       },
       mostViewed: viewed.map((v) => ({ views: Number(v.views), card: byId.get(v.card_id) })).filter((v) => v.card),
       mostOffered: [...priced].sort((a, b) => b.price.offers - a.price.offers).slice(0, 8),
-      topPicks: priced.filter((x) => x.score.signal !== 'hot' && x.score.score !== null).sort((a, b) => (b.score.score as number) - (a.score.score as number)).slice(0, 12),
+      topPicks: priced
+        .filter((x) => x.score.signal !== 'hot' && x.score.score !== null)
+        .sort((a, b) => (b.score.score as number) - (a.score.score as number))
+        .slice(0, 12),
       byRarity: [...rarity.values()]
         .map((e) => ({ rarity: e.rarity, cards: e.cards, averagePrice: Math.round((e.sum / e.cards) * 100) / 100, change30d: e.chgN ? e.chg / e.chgN : null }))
         .sort((a, b) => b.averagePrice - a.averagePrice),

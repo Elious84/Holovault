@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import type { DB } from '../db/index.ts';
-import type { ListingsSampleTable, PriceLatest, Segment } from '../db/schema.ts';
+import type { Deal, ListingsSampleTable, PriceLatest, Segment } from '../db/schema.ts';
 import type { PriceStats } from '../providers/ebayParse.ts';
 
 export interface SnapshotInput extends PriceStats {
@@ -48,6 +48,7 @@ export function pricesRepo(db: DB) {
       langMethod: string,
       stats: SnapshotInput[],
       sample: Omit<ListingsSampleTable, 'card_id' | 'captured_at'>[],
+      deals: Omit<Deal, 'card_id' | 'captured_at'>[] = [],
     ) {
       const nowMs = new Date(capturedAt).getTime();
       const changes = new Map<Segment, Record<string, number | null>>();
@@ -91,6 +92,12 @@ export function pricesRepo(db: DB) {
         let q = trx.updateTable('price_latest').set({ offers: 0, captured_at: capturedAt }).where('card_id', '=', cardId);
         if (present.length) q = q.where('segment', 'not in', present);
         await q.execute();
+        await trx.deleteFrom('deals').where('card_id', '=', cardId).execute();
+        if (deals.length)
+          await trx
+            .insertInto('deals')
+            .values(deals.map((d) => ({ ...d, card_id: cardId, captured_at: capturedAt })))
+            .execute();
         await trx.deleteFrom('listings_sample').where('card_id', '=', cardId).execute();
         if (sample.length) {
           await trx
@@ -102,6 +109,30 @@ export function pricesRepo(db: DB) {
       });
     },
 
+    deals(
+      q: { set?: string; rarity?: string; segment?: Segment; max?: number; discount: number; sort: 'price' | 'discount' | 'recent' },
+      since: string,
+      now: string,
+    ) {
+      let query = db
+        .selectFrom('deals')
+        .innerJoin('cards', 'cards.id', 'deals.card_id')
+        .innerJoin('sets', 'sets.id', 'cards.set_id')
+        .selectAll('deals')
+        .select(['cards.name', 'sets.name as extension', 'cards.rarity'])
+        .where('discount', '>=', q.discount)
+        .where('captured_at', '>', since)
+        .where('captured_at', '<=', now)
+        .where((eb) => eb.or([eb('ends_at', 'is', null), eb('ends_at', '>', now)]));
+      if (q.set) query = query.where('cards.set_id', '=', q.set);
+      if (q.rarity) query = query.where('cards.rarity', '=', q.rarity);
+      if (q.segment) query = query.where('segment', '=', q.segment);
+      if (q.max !== undefined) query = query.where('price', '<=', q.max);
+      return query
+        .orderBy(q.sort === 'recent' ? 'captured_at' : q.sort, q.sort === 'price' ? 'asc' : 'desc')
+        .orderBy('item_id')
+        .execute();
+    },
     latestFor(cardId: string): Promise<PriceLatest[]> {
       return db.selectFrom('price_latest').selectAll().where('card_id', '=', cardId).execute();
     },
@@ -122,7 +153,15 @@ export function pricesRepo(db: DB) {
         .where('segment', '=', segment);
       if (sinceIso) q = q.where('captured_at', '>=', sinceIso);
       const rows = await q.orderBy('captured_at', 'asc').execute();
-      return rows.map((r) => ({ t: r.captured_at, median: r.price_median, min: r.price_min, max: r.price_max, p25: r.price_p25, p75: r.price_p75, offers: r.offers }));
+      return rows.map((r) => ({
+        t: r.captured_at,
+        median: r.price_median,
+        min: r.price_min,
+        max: r.price_max,
+        p25: r.price_p25,
+        p75: r.price_p75,
+        offers: r.offers,
+      }));
     },
 
     /** Dernière médiane connue de chaque carte pour chaque jour (base de l'indice de marché). */

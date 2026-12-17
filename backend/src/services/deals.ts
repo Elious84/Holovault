@@ -1,0 +1,54 @@
+import type { Deal } from '../db/schema.ts';
+import { normalize, priceStats, type ParsedListing } from '../providers/ebayParse.ts';
+
+export const DEFAULT_DISCOUNT = 15;
+export const freshSince = (now: number) => new Date(now - 86400000).toISOString();
+
+function comparableKey(l: ParsedListing, total: number | null, now: number) {
+  const title = normalize(l.title);
+  const numbers = [...title.matchAll(/\b[a-z]{0,3}\d+\s*\/\s*(\d+)\b/g)];
+  if (!total || numbers.length !== 1 || Number(numbers[0]?.[1]) !== total) return;
+  if (l.feedback !== undefined && !(l.feedback > 0)) return;
+  if (l.endsAt && !(Date.parse(l.endsAt) > now)) return;
+  if (!/^https:\/\/(?:www\.)?ebay\.(?:fr|com)\/itm\//i.test(l.url)) return;
+  if (
+    /\?|\b(potentiel|potentielle|possible|probable|peut etre|estime|style|type|sans|non|pas|abimee?|rayee?|pliee?|played|poor|damaged|mp|hp|lp|good|excellent|reverse|edition|reprint|copie|ou|x\d+|en us|us|deu|ita|esp|cn|kr)\b/.test(
+      title,
+    )
+  )
+    return;
+  if (l.grade) {
+    if ((title.match(/\b(?:psa|pca|cgc|bgs|beckett|sgc|ace|ccc|collect aura|tag|ags|gma|mnt|ksa)\s*\d*/g)?.length ?? 0) !== 1 || /\d,\d/.test(title)) return;
+    return l.grade;
+  }
+  if (l.segment === 'raw_nm' && !/\b(gradee?|gradation|psa|pca|bgs|cgc)\b/.test(title)) return 'raw_nm';
+  if (l.segment === 'raw' && /\btres bon etat\b/.test(title)) return 'tbe';
+}
+
+export function detectDeals(listings: ParsedListing[], total: number | null, now = Date.now()) {
+  const groups = new Map<string, ParsedListing[]>();
+  for (const l of listings) {
+    const key = comparableKey(l, total, now);
+    if (key) groups.set(key, [...(groups.get(key) ?? []), l]);
+  }
+  const results: Omit<Deal, 'card_id' | 'captured_at'>[] = [];
+  for (const group of groups.values()) {
+    if (group.length < 6) continue;
+    for (const l of group) {
+      const { price_median: median, offers } = priceStats(group.filter((x) => x.itemId !== l.itemId).map((x) => x.price));
+      if (!median || offers < 5 || l.price >= median) continue;
+      results.push({
+        item_id: l.itemId,
+        segment: l.segment,
+        title: l.title,
+        url: l.url,
+        price: l.price,
+        median,
+        offers,
+        discount: ((median - l.price) * 100) / median,
+        ends_at: l.endsAt ? new Date(l.endsAt).toISOString() : null,
+      });
+    }
+  }
+  return results;
+}

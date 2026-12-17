@@ -1,0 +1,123 @@
+import { Link, useSearchParams } from 'react-router-dom';
+import { useDeals, useMeta } from '../api/queries';
+import { Button, SectionHeader, Panel, Skeleton, ErrorState, EmptyState } from '../components/ui/primitives';
+import { eur, dateTime, pct } from '../lib/format';
+import { SEGMENTS } from '../lib/labels';
+
+export default function Deals() {
+  const [params, set] = useSearchParams();
+  const meta = useMeta();
+  const query = useDeals(params.toString());
+  const fields = (key: string) => ({
+    className: 'block w-full mt-1 h-11 rounded-xl border border-line bg-panel-solid px-3 text-ink',
+    value: params.get(key) ?? '',
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+      const p = new URLSearchParams(params);
+      if (e.target.value) p.set(key, e.target.value);
+      else p.delete(key);
+      set(p, { replace: true });
+    },
+  });
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        title="Bonnes affaires"
+        sub="Prix demandés sur eBay.fr hors port, relevés depuis moins de 24 h. Médiane d’au moins cinq autres offres de même état."
+      />
+      <Panel>
+        {meta.isError ? (
+          <ErrorState error={meta.error} retry={() => meta.refetch()} />
+        ) : !meta.data ? (
+          <Skeleton className="h-16" />
+        ) : (
+          <div className="grid gap-3 text-sm text-muted sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <label>
+              Extension
+              <select {...fields('set')}>
+                <option value="">Toutes</option>
+                {meta.data.sets.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Rareté
+              <select {...fields('rarity')}>
+                <option value="">Toutes</option>
+                {meta.data.rarities.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              État
+              <select {...fields('segment')}>
+                <option value="">Tous</option>
+                {Object.entries(SEGMENTS).map(([id, s]) => (
+                  <option key={id} value={id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Budget max. (€)
+              <input {...fields('max')} type="number" min="0" step=".01" placeholder="Illimité" />
+            </label>
+            <label>
+              Remise min. (%)
+              <input {...fields('discount')} type="number" min="0" max="100" placeholder="15" />
+            </label>
+            <label>
+              Trier par
+              <select {...fields('sort')}>
+                <option value="">Remise décroissante</option>
+                <option value="price">Prix croissant</option>
+                <option value="recent">Dernier relevé</option>
+              </select>
+            </label>
+          </div>
+        )}
+      </Panel>
+      {params.size > 0 && (
+        <Button variant="quiet" onClick={() => set({})}>
+          Réinitialiser
+        </Button>
+      )}
+      {query.isError ? (
+        <ErrorState error={query.error} retry={() => query.refetch()} />
+      ) : !query.data ? (
+        <Skeleton className="h-48" />
+      ) : !query.data.items.length ? (
+        <EmptyState title="Aucune offre admissible">Vérifie les filtres ou attends un nouveau relevé français.</EmptyState>
+      ) : (
+        <Panel>
+          {query.data.items.map((d) => (
+            <article key={d.card_id + d.item_id} className="flex flex-wrap items-center gap-4 border-b border-line py-5 last:border-0">
+              <div className="min-w-48 flex-1">
+                <Link className="text-lg font-bold hover:underline" to={'/carte/' + encodeURIComponent(d.card_id)}>
+                  {d.name} · {d.extension}
+                </Link>
+                <p className="text-sm text-muted break-words">{d.title}</p>
+                <p className="text-xs text-muted">
+                  {SEGMENTS[d.segment].label} · {dateTime(d.captured_at)}
+                </p>
+              </div>
+              <div className="tnum">
+                <strong className="text-xl">{eur(d.price)}</strong> <span className="text-up">{pct(-d.discount / 100)}</span>
+                <div className="text-sm text-muted">
+                  Médiane {eur(d.median)} · {d.offers} offres
+                </div>
+              </div>
+              <a className="rounded-full bg-volt px-4 py-3 font-bold text-black" href={d.url} target="_blank" rel="noopener noreferrer">
+                Voir sur eBay ↗
+              </a>
+            </article>
+          ))}
+        </Panel>
+      )}
+    </div>
+  );
+}

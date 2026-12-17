@@ -4,7 +4,7 @@ import { api, qs } from './client';
 import type { CardDetail, CardRow, CompareSeries, Forecast, HistoryPoint, IndexPoint, Meta, Overview, Period, Segment, Status, User, WatchItem } from './types';
 
 /** Clés « marché » : invalidées à chaque cycle de relevé, sans toucher au compte ni à la collection. */
-export const MARKET_KEYS = ['overview', 'cards', 'card', 'history', 'forecast', 'index', 'compare', 'meta', 'watchlist'] as const;
+export const MARKET_KEYS = ['deals', 'overview', 'cards', 'card', 'history', 'forecast', 'index', 'compare', 'meta', 'watchlist'] as const;
 
 export interface CardFilters {
   q?: string;
@@ -135,3 +135,9 @@ export function useWatchMutations() {
     }),
   };
 }
+
+export interface Deal {
+ card_id:string; item_id:string; name:string; title:string; extension:string; segment:Segment;
+ url:string; price:number; median:number; offers:number; discount:number; captured_at:string;
+}
+export const useDeals=(params:string)=>useQuery({queryKey:['deals',params],queryFn:()=>api<{items:Deal[]}>('/api/deals?'+params),refetchInterval:60000});
