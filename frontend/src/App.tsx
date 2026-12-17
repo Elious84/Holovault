@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { Button, EmptyState, Skeleton } from './components/ui/primitives';
 
+const Admin = lazy(() => import('./pages/Admin'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Explore = lazy(() => import('./pages/Explore'));
 const CardPage = lazy(() => import('./pages/CardPage'));
@@ -41,6 +42,7 @@ export default function App() {
       <ErrorBoundary resetKey={location.pathname}>
         <Suspense fallback={<Skeleton className="h-96" />}>
           <Routes>
+            <Route path="/admin" element={<Admin />} />
             <Route path="/" element={<Dashboard />} />
             <Route path="/explorer" element={<Explore />} />
             <Route path="/carte/:id" element={<CardPage />} />

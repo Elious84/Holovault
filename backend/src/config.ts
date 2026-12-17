@@ -44,6 +44,7 @@ const schema = z.object({
   FRONTEND_DIST: z.string().default(path.join(BACKEND_DIR, '..', 'frontend', 'dist')),
 
   // Démonstration (npm run demo) : base séparée, historique simulé, aucun appel eBay
+  ADMIN_USER_IDS: z.string().default('').transform(s=>s.split(',').map(x=>x.trim()).filter(x=>/^[1-9]\d*$/.test(x)).map(Number).filter(Number.isSafeInteger)),
   DEMO_MODE: bool.default(false),
 
   // Planificateur

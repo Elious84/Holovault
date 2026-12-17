@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import type { AppContext } from './context.ts';
 import { csrfGuard } from './auth/sessions.ts';
 import { errorHandler, notFound } from './http/errors.ts';
+import { operationsRouter } from './routes/operations.ts';
 import { authRouter } from './routes/auth.ts';
 import { cardsRouter } from './routes/cards.ts';
 import { marketRouter } from './routes/market.ts';
@@ -41,6 +42,7 @@ export function createApp(ctx: AppContext) {
   api.use(systemRouter(ctx));
   api.use(cardsRouter(ctx));
   api.use(marketRouter(ctx));
+  api.use(operationsRouter(ctx));
   api.use(authRouter(ctx));
   api.use(watchlistRouter(ctx));
   api.use(() => {
