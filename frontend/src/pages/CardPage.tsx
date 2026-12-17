@@ -30,7 +30,7 @@ export default function CardPage() {
   if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   if (!q.data)
     return (
-      <div className="grid gap-8 md:grid-cols-[340px_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[340px_minmax(0,1fr)]">
         <Skeleton className="aspect-[63/88]" />
         <div className="grid content-start gap-4">
           <Skeleton className="h-12 w-2/3" />
@@ -58,7 +58,7 @@ export default function CardPage() {
         / <span className="text-ink">{c.name}</span>
       </nav>
 
-      <div className="grid gap-8 lg:grid-cols-[360px_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[360px_minmax(0,1fr)]">
         <aside className="grid content-start gap-4 lg:sticky lg:top-24 lg:self-start">
           <div className="mx-auto w-full max-w-[340px]">
             <CardImage image={c.image} name={c.name} types={c.types} size="high" tilt={18} eager />
@@ -160,7 +160,7 @@ export default function CardPage() {
           <Panel className="mt-6">
             <SectionHeader icon="🔎" title="Annonces sources" sub="Échantillon des annonces retenues au dernier relevé, pour vérifier les prix à la source." />
             {d.listings.length ? (
-              <ul className="grid gap-1.5">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {d.listings.map((l) => (
                   <li key={l.item_id}>
                     <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-3 py-2 text-sm transition hover:bg-white/[0.07]">

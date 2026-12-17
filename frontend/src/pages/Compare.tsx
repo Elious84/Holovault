@@ -55,10 +55,10 @@ export default function Compare() {
             </span>
           ))}
           {ids.length < 5 && (
-            <div className="relative">
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="+ Ajouter une carte…" aria-label="Ajouter une carte à la comparaison" className="h-10 w-64 rounded-full border border-line bg-white/5 px-4 text-sm outline-none focus:border-volt" />
+            <div className="relative w-full sm:w-auto">
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="+ Ajouter une carte…" aria-label="Ajouter une carte à la comparaison" className="h-10 w-full rounded-full sm:w-64 border border-line bg-white/5 px-4 text-sm outline-none focus:border-volt" />
               {q.trim().length >= 2 && sugg.data && (
-                <ul className="absolute top-12 left-0 z-30 w-80 overflow-hidden rounded-2xl border border-line-2 bg-panel-solid shadow-2xl">
+                <ul className="absolute top-12 left-0 z-30 w-full overflow-hidden sm:w-80 rounded-2xl border border-line-2 bg-panel-solid shadow-2xl">
                   {sugg.data.items.filter((c) => !ids.includes(c.id)).map((c) => (
                     <li key={c.id}>
                       <button

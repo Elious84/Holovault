@@ -23,7 +23,7 @@ const SORTS = [
   ['checked', 'Dernier relevé'],
 ] as const;
 
-const selectCls = 'h-11 rounded-xl border border-line bg-white/5 px-3 text-sm text-ink outline-none transition focus:border-volt [&>option]:bg-panel-solid';
+const selectCls = 'h-11 w-full min-w-0 rounded-xl md:w-auto border border-line bg-white/5 px-3 text-sm text-ink outline-none transition focus:border-volt [&>option]:bg-panel-solid';
 
 export default function Explore() {
   const [params, setParams] = useSearchParams();
@@ -78,9 +78,9 @@ export default function Explore() {
     <div className="animate-rise">
       <SectionHeader icon="🧭" title="Explorer le marché" sub="Toutes les cartes françaises suivies, avec leur cote eBay.fr et leur score." />
 
-      <div className="panel sticky top-[70px] z-20 mb-5 grid gap-3 bg-[rgb(15_20_55/0.88)] p-3 backdrop-blur-xl">
-        <div className="flex flex-wrap gap-2.5">
-          <label className="flex h-11 min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-line bg-white/5 px-3 focus-within:border-volt">
+      <div className="panel z-20 mb-5 md:sticky md:top-[70px] grid gap-3 bg-[rgb(15_20_55/0.88)] p-3 backdrop-blur-xl">
+        <div className="grid grid-cols-2 gap-2.5 md:flex md:flex-wrap">
+          <label className="col-span-2 flex h-11 min-w-0 flex-1 md:min-w-[220px] items-center gap-2 rounded-xl border border-line bg-white/5 px-3 focus-within:border-volt">
             <span aria-hidden>🔍</span>
             <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Nom, extension, illustrateur, numéro…" className="w-full bg-transparent text-sm outline-none placeholder:text-dim" aria-label="Recherche" />
           </label>
@@ -90,7 +90,7 @@ export default function Explore() {
               <option key={r}>{r}</option>
             ))}
           </select>
-          <select aria-label="Extension" className={cx(selectCls, 'max-w-[230px]')} value={params.get('set') ?? ''} onChange={(e) => set('set', e.target.value || null)}>
+          <select aria-label="Extension" className={cx(selectCls, 'md:max-w-[230px]')} value={params.get('set') ?? ''} onChange={(e) => set('set', e.target.value || null)}>
             <option value="">Toutes les extensions</option>
             {meta.data?.sets.map((s) => (
               <option key={s.id} value={s.id}>
@@ -106,11 +106,11 @@ export default function Explore() {
               </option>
             ))}
           </select>
-          <div className="flex h-11 items-center gap-1.5 rounded-xl border border-line bg-white/5 px-3 text-sm focus-within:border-volt">
+          <div className="flex h-11 min-w-0 items-center gap-1.5 rounded-xl border border-line bg-white/5 px-3 text-sm focus-within:border-volt">
             <span className="text-muted">€</span>
-            <input type="number" min={0} aria-label="Prix minimum" placeholder="min" defaultValue={params.get('min') ?? ''} onBlur={(e) => set('min', e.target.value || null)} className="w-16 bg-transparent outline-none placeholder:text-dim" />
+            <input type="number" min={0} aria-label="Prix minimum" placeholder="min" defaultValue={params.get('min') ?? ''} onBlur={(e) => set('min', e.target.value || null)} className="w-full min-w-0 [appearance:textfield] md:w-16 [&::-webkit-inner-spin-button]:appearance-none bg-transparent outline-none placeholder:text-dim" />
             <span className="text-dim">–</span>
-            <input type="number" min={0} aria-label="Prix maximum" placeholder="max" defaultValue={params.get('max') ?? ''} onBlur={(e) => set('max', e.target.value || null)} className="w-16 bg-transparent outline-none placeholder:text-dim" />
+            <input type="number" min={0} aria-label="Prix maximum" placeholder="max" defaultValue={params.get('max') ?? ''} onBlur={(e) => set('max', e.target.value || null)} className="w-full min-w-0 [appearance:textfield] md:w-16 [&::-webkit-inner-spin-button]:appearance-none bg-transparent outline-none placeholder:text-dim" />
           </div>
           <select aria-label="Tri" className={selectCls} value={params.get('sort') ?? 'score'} onChange={(e) => set('sort', e.target.value === 'score' ? null : e.target.value)}>
             {SORTS.map(([id, label]) => (

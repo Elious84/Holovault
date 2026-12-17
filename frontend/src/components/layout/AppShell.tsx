@@ -55,7 +55,7 @@ function AccountLink() {
       className="flex items-center gap-2 rounded-full border border-line-2 bg-white/5 py-1 pr-3 pl-1 text-sm font-semibold transition hover:bg-white/10"
     >
       <span className="grid size-7 place-items-center rounded-full bg-volt font-display text-sm text-[#1a1300]">{user ? user.display_name.slice(0, 1).toUpperCase() : '?'}</span>
-      <span className="hidden sm:inline">{user ? user.display_name : 'Connexion'}</span>
+      <span className="hidden max-w-[10rem] truncate lg:inline">{user ? user.display_name : 'Connexion'}</span>
     </NavLink>
   );
 }
@@ -93,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <DemoBanner />
       <header className="sticky top-0 z-40 border-b border-line bg-night/75 backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex max-w-[1480px] items-center gap-4 px-4 py-3 md:gap-6 md:px-8">
+        <div className="mx-auto flex max-w-[1480px] items-center gap-3 px-4 py-3 md:gap-4 md:px-8 lg:gap-6">
           <Link to="/" className="group flex items-center gap-2.5" aria-label="HoloVault, accueil">
             <span className="pokeball size-[30px] transition-transform duration-700 group-hover:rotate-[360deg]" />
             <span className="font-display text-[26px] tracking-wide">
@@ -108,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={n.to}
                 end={n.end}
                 className={({ isActive }) =>
-                  cx('rounded-full px-4 py-2 text-[15px] font-semibold transition', isActive ? 'bg-volt text-[#1a1300] shadow-[0_6px_24px_-6px_rgb(255_210_63/0.7)]' : 'text-muted hover:bg-white/5 hover:text-ink')
+                  cx('rounded-full px-3 py-2 text-[15px] lg:px-4 font-semibold transition', isActive ? 'bg-volt text-[#1a1300] shadow-[0_6px_24px_-6px_rgb(255_210_63/0.7)]' : 'text-muted hover:bg-white/5 hover:text-ink')
                 }
               >
                 {n.label}
