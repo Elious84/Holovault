@@ -80,6 +80,10 @@ export async function runMigrations(db: DB, kind: DbKind, dir = path.join(MIGRAT
     if (done.has(f)) continue;
     const statements = splitStatements(readFileSync(path.join(dir, f), 'utf8'));
     await db.transaction().execute(async (trx) => {
+      if (kind === 'postgres') {
+        await sql`LOCK TABLE schema_migrations IN EXCLUSIVE MODE`.execute(trx);
+        if ((await sql`SELECT name FROM schema_migrations WHERE name = ${f}`.execute(trx)).rows.length) return;
+      }
       for (const st of statements) await sql.raw(st).execute(trx);
       await sql`INSERT INTO schema_migrations (name, applied_at) VALUES (${f}, ${new Date().toISOString()})`.execute(trx);
     });

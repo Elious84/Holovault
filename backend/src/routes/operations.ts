@@ -1,3 +1,7 @@
+import { z } from 'zod';
+import { parse } from '../http/errors.ts';
+import { freshSince } from '../services/deals.ts';
+import { fingerprint } from '../services/review.ts';
 import { Router } from 'express';
 import type { AppContext } from '../context.ts';
 import { requireAuth } from '../auth/sessions.ts';
@@ -18,8 +22,25 @@ export function operationsRouter(ctx: AppContext) {
       jobs: jobs.slice(0, 30).map(({ status, started_at }) => ({ status, started_at })),
       smtp: !!ctx.mailer,
       ebay: !!ctx.ebay,
-      usage: await repos.providers.usageToday('ebay'),
+      usage: await repos.providers.usageToday('ebay_fr'),
     });
+  });
+  async function queue() {
+    const now = Date.now();
+    const done = new Set((await repos.prices.reviews()).map((v) => v.fingerprint));
+    return (await repos.prices.deals({ discount: 15, sort: 'discount' }, freshSince(now), new Date(now).toISOString()))
+      .map((d) => ({ key: fingerprint(d.card_id, d.item_id, d.title), card: d.card_id, name: d.name, title: d.title, url: d.url }))
+      .filter((d) => !done.has(d.key));
+  }
+  r.get('/admin/audit', async (_, res) => {
+    res.json({ pending: (await queue()).slice(0, 30), count: (await repos.prices.reviews()).length });
+  });
+  r.post('/admin/audit', async (req, res) => {
+    const { key, verdict } = parse(z.object({ key: z.string().length(64), verdict: z.enum(['ok', 'identity', 'condition', 'other']) }), req.body);
+    const item = (await queue()).find((i) => i.key === key);
+    if (!item) throw new ApiError(409, 'Annonce expirée ou déjà examinée', 'expired');
+    await repos.prices.review(item.card, key, verdict);
+    res.sendStatus(204);
   });
   return r;
 }

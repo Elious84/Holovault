@@ -1,3 +1,4 @@
+import {fingerprint} from '../services/review.ts'
 import { verifyCandidates } from './verification.ts';
 import { recordAlerts } from './alerts.ts';
 import { evidence } from './confidence.ts';
@@ -95,7 +96,8 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
       await prices.incomplete(card.id, now().toISOString(), result.items.length);
       throw new Error('Recherche eBay incomplète, cote non recalculée');
     }
-    const foundListings = parseListings(result.items, query, Boolean(lang)).filter((l) => !l.endsAt || Date.parse(l.endsAt) > now().getTime());
+    const blocked=new Set((await prices.reviews(card.id)).filter(r=>r.verdict!=='ok').map(r=>r.fingerprint))
+    const foundListings = parseListings(result.items, query, Boolean(lang)).filter(l=>!blocked.has(fingerprint(card.id,l.itemId,l.title))).filter((l) => !l.endsAt || Date.parse(l.endsAt) > now().getTime());
     const capturedAt = now().toISOString();
     const days = await prices.observationDays(card.id, capturedAt);
     const { listings, deals } = await verifyCandidates(ebay, prices, card.id, foundListings, query, days, now);

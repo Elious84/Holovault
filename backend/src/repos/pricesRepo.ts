@@ -1,3 +1,4 @@
+import { fingerprint } from '../services/review.ts';
 import { freshSince } from '../services/deals.ts';
 import { alertsRepo } from './alertsRepo.ts';
 import { sql } from 'kysely';
@@ -163,7 +164,20 @@ export function pricesRepo(db: DB) {
         { cards: 0, accepted: 0, received: 0, incomplete: 0 },
       );
     },
-    deals(
+    reviews(card?: string) {
+      let q = db.selectFrom('reviews').selectAll();
+      if (card) q = q.where('card_id', '=', card);
+      return q.execute();
+    },
+    review(card_id: string, fingerprint: string, verdict: string) {
+      const data = { card_id, fingerprint, verdict, checked: new Date().toISOString() };
+      return db
+        .insertInto('reviews')
+        .values(data)
+        .onConflict((c) => c.column('fingerprint').doUpdateSet(data))
+        .execute();
+    },
+    async deals(
       q: { set?: string; rarity?: string; segment?: Segment; max?: number; discount: number; sort: 'price' | 'discount' | 'recent' },
       since: string,
       now: string,
@@ -182,10 +196,12 @@ export function pricesRepo(db: DB) {
       if (q.rarity) query = query.where('cards.rarity', '=', q.rarity);
       if (q.segment) query = query.where('segment', '=', q.segment);
       if (q.max !== undefined) query = query.where('price', '<=', q.max);
-      return query
+      const blocked = new Set((await db.selectFrom('reviews').select('fingerprint').where('verdict', '!=', 'ok').execute()).map((v) => v.fingerprint));
+      const rows = await query
         .orderBy(q.sort === 'recent' ? 'captured_at' : q.sort, q.sort === 'price' ? 'asc' : 'desc')
         .orderBy('item_id')
         .execute();
+      return rows.filter((d) => !blocked.has(fingerprint(d.card_id, d.item_id, d.title)));
     },
     async alertAudience(cardId: string) {
       const watchers = await db.selectFrom('watchlist').select(['user_id', 'segment']).where('card_id', '=', cardId).execute();

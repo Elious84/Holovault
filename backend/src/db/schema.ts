@@ -165,6 +165,7 @@ export interface WatchlistTable {
 }
 
 export interface Database {
+ reviews: {fingerprint:string;card_id:string;verdict:string;checked:string};
   collection_quality: { card_id: string; checked_at: string; received: number; accepted: number; incomplete: number };
   notifications: NotificationRow;
   alert_email: { user_id: number; email: string };
