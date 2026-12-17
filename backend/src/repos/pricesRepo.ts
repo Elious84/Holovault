@@ -1,4 +1,5 @@
-import {alertsRepo} from './alertsRepo.ts';
+import { freshSince } from '../services/deals.ts';
+import { alertsRepo } from './alertsRepo.ts';
 import { sql } from 'kysely';
 import type { DB } from '../db/index.ts';
 import type { Deal, ListingsSampleTable, PriceLatest, Segment } from '../db/schema.ts';
@@ -48,9 +49,10 @@ export function pricesRepo(db: DB) {
       capturedAt: string,
       langMethod: string,
       stats: SnapshotInput[],
-      sample: Omit<ListingsSampleTable, 'card_id' | 'captured_at'>[],
+      sample: (Omit<ListingsSampleTable, 'card_id' | 'captured_at' | 'first_seen' | 'changed_at' | 'previous_price' | 'ends_at'> & { ends_at?: string | null })[],
       deals: Omit<Deal, 'card_id' | 'captured_at'>[] = [],
-      notify?:(repo:ReturnType<typeof alertsRepo>)=>Promise<{to:string;text:string}[]>,
+      notify?: (repo: ReturnType<typeof alertsRepo>) => Promise<{ to: string; text: string }[]>,
+      received = sample.length,
     ) {
       const nowMs = new Date(capturedAt).getTime();
       const changes = new Map<Segment, Record<string, number | null>>();
@@ -100,11 +102,33 @@ export function pricesRepo(db: DB) {
             .insertInto('deals')
             .values(deals.map((d) => ({ ...d, card_id: cardId, captured_at: capturedAt })))
             .execute();
+        const quality = { card_id: cardId, checked_at: capturedAt, received, accepted: sample.length, incomplete: 0 };
+        await trx
+          .insertInto('collection_quality')
+          .values(quality)
+          .onConflict((o) => o.column('card_id').doUpdateSet(quality))
+          .execute();
+        const old = await trx.selectFrom('listings_sample').selectAll().where('card_id', '=', cardId).where('captured_at', '>', freshSince(nowMs)).execute();
+        const previous = new Map(old.map((x) => [x.item_id, x]));
         await trx.deleteFrom('listings_sample').where('card_id', '=', cardId).execute();
-        if (sample.length) {
+        for (let i = 0; i < sample.length; i += 100) {
           await trx
             .insertInto('listings_sample')
-            .values(sample.map((x) => ({ ...x, card_id: cardId, captured_at: capturedAt })))
+            .values(
+              sample.slice(i, i + 100).map((x) => {
+                const before = previous.get(x.item_id);
+                const changed = before && before.price !== x.price;
+                return {
+                  ...x,
+                  card_id: cardId,
+                  captured_at: capturedAt,
+                  ends_at: x.ends_at ?? null,
+                  first_seen: before?.first_seen ?? before?.captured_at ?? capturedAt,
+                  previous_price: changed ? before.price : (before?.previous_price ?? null),
+                  changed_at: changed ? capturedAt : (before?.changed_at ?? null),
+                };
+              }),
+            )
             .onConflict((oc) => oc.columns(['card_id', 'item_id']).doNothing())
             .execute();
         }
@@ -112,6 +136,31 @@ export function pricesRepo(db: DB) {
       });
     },
 
+    async incomplete(card_id: string, checked_at: string, received: number) {
+      await db.transaction().execute(async (trx) => {
+        const row = { card_id, checked_at, received, accepted: 0, incomplete: 1 };
+        await trx
+          .insertInto('collection_quality')
+          .values(row)
+          .onConflict((o) => o.column('card_id').doUpdateSet(row))
+          .execute();
+        for (const table of ['listings_sample', 'deals'] as const) await trx.deleteFrom(table).where('card_id', '=', card_id).execute();
+      });
+    },
+    async purgeExpired(now = Date.now()) {
+      for (const table of ['listings_sample', 'deals'] as const)
+        await db
+          .deleteFrom(table)
+          .where((eb) => eb.or([eb('captured_at', '<=', freshSince(now)), eb('ends_at', '<=', new Date(now).toISOString())]))
+          .execute();
+    },
+    async quality(since: string) {
+      const data = await db.selectFrom('collection_quality').selectAll().where('checked_at', '>', since).execute();
+      return data.reduce(
+        (a, x) => ({ cards: a.cards + 1, accepted: a.accepted + x.accepted, received: a.received + x.received, incomplete: a.incomplete + x.incomplete }),
+        { cards: 0, accepted: 0, received: 0, incomplete: 0 },
+      );
+    },
     deals(
       q: { set?: string; rarity?: string; segment?: Segment; max?: number; discount: number; sort: 'price' | 'discount' | 'recent' },
       since: string,
@@ -145,7 +194,15 @@ export function pricesRepo(db: DB) {
     },
 
     sample(cardId: string) {
-      return db.selectFrom('listings_sample').selectAll().where('card_id', '=', cardId).orderBy('price', 'asc').execute();
+      return db
+        .selectFrom('listings_sample')
+        .selectAll()
+        .where('card_id', '=', cardId)
+        .where('captured_at', '>', freshSince(Date.now()))
+        .where((eb) => eb.or([eb('ends_at', 'is', null), eb('ends_at', '>', new Date().toISOString())]))
+        .orderBy('price', 'asc')
+        .limit(30)
+        .execute();
     },
 
     async history(cardId: string, segment: Segment, sinceIso: string | null): Promise<HistoryPoint[]> {

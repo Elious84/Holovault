@@ -57,6 +57,7 @@ export async function startFakes(state: FakeState) {
       const rows = state.listings ?? LISTINGS[url.searchParams.get('q') ?? ''] ?? [];
       return json(200, {
         total: rows.length,
+        next: Number(url.searchParams.get('offset'))+200<rows.length?'next':undefined,
         itemSummaries: rows.map(([title, price, conditionId], i) => ({
           itemId: `v1|${i}|${title.length}`,
           title,
@@ -65,7 +66,7 @@ export async function startFakes(state: FakeState) {
           conditionId: conditionId ?? '4000',
           itemLocation: { country: 'FR' },
           buyingOptions: ['FIXED_PRICE'],
-        })),
+        })).slice(Number(url.searchParams.get('offset')),Number(url.searchParams.get('offset'))+200),
         refinement: { aspectDistributions: [{ localizedAspectName: 'Langue', aspectValueDistributions: [{ localizedAspectValue: 'Français', matchCount: 4 }, { localizedAspectValue: 'Japonais', matchCount: 1 }] }] },
       });
     }

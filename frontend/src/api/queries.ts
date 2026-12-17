@@ -4,7 +4,9 @@ import { api, qs } from './client';
 import type { CardDetail, CardRow, CompareSeries, Forecast, HistoryPoint, IndexPoint, Meta, Overview, Period, Segment, Status, User, WatchItem } from './types';
 
 /** Clés « marché » : invalidées à chaque cycle de relevé, sans toucher au compte ni à la collection. */
+export const useQuality=()=>useQuery({queryKey:['quality'],queryFn:()=>api<{cards:number;received:number;accepted:number;incomplete:number}>('/api/quality'),refetchInterval:60000});
 export const MARKET_KEYS = [
+  'quality',
   'alerts',
   'opportunities',
   'deals',
@@ -185,7 +187,7 @@ interface Alerts {
     segment: Segment;
     created_at: string;
     name: string;
-    price: number;
+    price: number|null;
     threshold: number | null;
     url: string | null;
     seen: number;

@@ -69,6 +69,10 @@ export interface PriceLatestTable extends PriceStats {
 }
 
 export interface ListingsSampleTable {
+  first_seen: string | null;
+  previous_price: number | null;
+  changed_at: string | null;
+  ends_at: string | null;
   card_id: string;
   item_id: string;
   segment: Segment;
@@ -160,6 +164,7 @@ export interface WatchlistTable {
 }
 
 export interface Database {
+  collection_quality: { card_id: string; checked_at: string; received: number; accepted: number; incomplete: number };
   notifications: NotificationRow;
   alert_email: { user_id: number; email: string };
   deals: Deal;

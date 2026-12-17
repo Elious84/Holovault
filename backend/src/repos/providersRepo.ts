@@ -6,17 +6,22 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export function providersRepo(db: DB) {
   return {
-    async countCall(provider: string, error = false) {
-      await db
+    async countCall(provider: string, error = false, limit = Number.MAX_SAFE_INTEGER) {
+      const saved = await db
         .insertInto('api_usage')
         .values({ provider, day: today(), calls: 1, errors: error ? 1 : 0 })
         .onConflict((oc) =>
-          oc.columns(['provider', 'day']).doUpdateSet({
-            calls: sql`api_usage.calls + 1`,
-            errors: sql`api_usage.errors + ${error ? 1 : 0}`,
-          }),
+          oc
+            .columns(['provider', 'day'])
+            .doUpdateSet({
+              calls: sql`api_usage.calls + 1`,
+              errors: sql`api_usage.errors + ${error ? 1 : 0}`,
+            })
+            .where('api_usage.calls', '<', limit),
         )
-        .execute();
+        .returning('calls')
+        .executeTakeFirst();
+      if (!saved) throw new Error('Quota eBay épuisé');
     },
 
     async usageToday(provider: string) {

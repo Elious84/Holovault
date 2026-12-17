@@ -19,7 +19,7 @@ export default function Method() {
             • <b className="text-ink">Cartes en français</b> : le catalogue (noms, extensions, numéros, raretés, visuels officiels) vient de TCGdex en langue française.
           </li>
           <li>
-            • <b className="text-ink">Prix français</b> : annonces à prix fixe d'<b className="text-ink">eBay.fr</b>, vendeurs situés en France, prix en euros, via l'API officielle d'eBay. Les annonces
+            • <b className="text-ink">Prix français</b> : annonces à prix fixe d'<b className="text-ink">eBay.fr</b>, articles situés en France, prix en euros, via l'API officielle d'eBay. Les annonces
             sont filtrées sur la langue « Français » (filtre d'eBay quand il existe, sinon détection dans le titre) ; toute annonce mentionnant une autre langue est écartée.
           </li>
           <li>

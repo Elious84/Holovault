@@ -44,13 +44,13 @@ export function Alerts({ user }: { user: number }) {
               <Link className="font-bold underline" to={'/carte/' + encodeURIComponent(n.card_id)}>
                 {n.name}
               </Link>
-              {SEGMENTS[n.segment].label} · {eur(n.price, 2)}
+              {SEGMENTS[n.segment].label} · {n.price==null?"Annonce non confirmée":eur(n.price, 2)}
               {n.url ? (
                 <a href={n.url} className="text-volt underline" rel="noopener noreferrer" target="_blank">
                   Bonne affaire eBay ↗
                 </a>
               ) : (
-                'Seuil atteint · ' + eur(n.threshold, 2)
+                n.threshold!==null?'Seuil atteint · ' + eur(n.threshold, 2):null
               )}
               <time className="text-muted ml-auto">{dateTime(n.created_at)}</time>
             </li>

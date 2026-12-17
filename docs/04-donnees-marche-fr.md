@@ -19,7 +19,7 @@ HoloVault n'affiche **que** des cartes en français et des prix du marché fran�
 
 ## Requête eBay
 
-- Marketplace `EBAY_FR`, catégorie `183454` (cartes Pokémon à l'unité), annonces à **prix fixe**, **vendeurs situés en France**, prix en **EUR**, ≥ 1 €.
+- Marketplace `EBAY_FR`, catégorie `183454` (cartes Pokémon à l'unité), annonces à **prix fixe**, **articles situés en France**, prix en **EUR**, ≥ 1 €.
 - Mots-clés : `pokemon <nom FR sans tirets> <numéro>` (ex. `pokemon Dracaufeu ex 199`).
 - **Langue** : eBay propose un aspect « Langue : Français » ; HoloVault le détecte automatiquement au premier relevé (mémorisé en base) et demande à eBay de filtrer dessus. À défaut, la langue est déduite du titre et toute annonce mentionnant une autre langue (anglais, japonais, coréen, chinois, allemand, italien, espagnol…) est écartée.
 

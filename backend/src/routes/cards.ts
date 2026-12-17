@@ -134,7 +134,7 @@ export function cardsRouter(ctx: AppContext) {
       },
       sources: {
         catalog: 'TCGdex (catalogue officiel en français)',
-        prices: row.price ? `eBay.fr — annonces à prix fixe, vendeurs en France, ${row.price.langMethod === 'aspect' ? 'langue « Français » filtrée par eBay' : 'langue française détectée dans le titre'}` : null,
+        prices: row.price ? `eBay.fr — annonces à prix fixe, articles en France, ${row.price.langMethod === 'aspect' ? 'langue « Français » filtrée par eBay' : 'langue française détectée dans le titre'}` : null,
       },
     });
   });

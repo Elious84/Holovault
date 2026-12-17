@@ -42,6 +42,7 @@ export interface CardRow {
 }
 
 export interface Listing {
+  first_seen:string|null;previous_price:number|null;changed_at:string|null;
   item_id: string;
   segment: Segment;
   title: string;

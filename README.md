@@ -1,6 +1,6 @@
 # HoloVault
 
-Suivi du **marché français** des cartes Pokémon : cartes en français uniquement, prix relevés sur les annonces eBay.fr de vendeurs situés en France, en euros, séparés par état (non gradée, quasi neuve, gradée 10, 9, autres). Historique en base, indice de marché, comparaisons, prévisions avec fourchette d'incertitude et score d'investissement expliqué.
+Suivi du **marché français** des cartes Pokémon : cartes en français uniquement, prix relevés sur les annonces eBay.fr pour des articles situés en France, en euros, séparés par état (non gradée, quasi neuve, gradée 10, 9, autres). Historique en base, indice de marché, comparaisons, prévisions avec fourchette d'incertitude et score d'investissement expliqué.
 
 > Aucun prix n'est inventé : sans relevé français exploitable, une carte est affichée « Sans cote FR ».
 

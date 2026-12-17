@@ -16,7 +16,7 @@ import { logger } from '../logger.ts';
 const log = logger('prix');
 export const PROVIDER = 'ebay_fr';
 const CALLS_PER_CARD = 1.1; // marge pour les nouvelles tentatives
-const SAMPLE_PER_SEGMENT = 6;
+const MAX_PAGES = 5;
 
 export interface PriceRefreshDeps {
   mailer?: ((to: string, text: string) => Promise<void>) | null;
@@ -80,7 +80,18 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
         result = await ebay.search(buildQuery(query), lang);
       }
     }
-    const listings = parseListings(result.items, query, Boolean(lang));
+    // Le chemin de la page suivante reste sous notre contrôle, même en présence d’une URL externe.
+    let next = result.nextOffset;
+    while (next !== undefined && next < MAX_PAGES * 200) {
+      const page = await ebay.search(buildQuery(query), lang, next);
+      result.items.push(...page.items);
+      next = page.nextOffset;
+    }
+    if (next !== undefined || result.items.length < result.total || new Set(result.items.map((x) => x.itemId)).size < result.total) {
+      await prices.incomplete(card.id, now().toISOString(), result.items.length);
+      throw new Error('Recherche eBay incomplète, cote non recalculée');
+    }
+    const listings = parseListings(result.items, query, Boolean(lang)).filter((l) => !l.endsAt || Date.parse(l.endsAt) > now().getTime());
     const capturedAt = now().toISOString();
     const bySeg = new Map<Segment, ParsedListing[]>();
     for (const l of listings) for (const s of l.segments) bySeg.set(s, [...(bySeg.get(s) ?? []), l]);
@@ -94,12 +105,29 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
       listings
         .filter((l) => l.segment === seg)
         .sort((a, b) => a.price - b.price)
-        .slice(0, SAMPLE_PER_SEGMENT)
-        .map((l) => ({ item_id: l.itemId, segment: seg, title: l.title, price: l.price, currency: l.currency, url: l.url, condition: l.condition, grade: l.grade })),
+
+        .map((l) => ({
+          item_id: l.itemId,
+          ends_at: l.endsAt ? new Date(l.endsAt).toISOString() : null,
+          segment: seg,
+          title: l.title,
+          price: l.price,
+          currency: l.currency,
+          url: l.url,
+          condition: l.condition,
+          grade: l.grade,
+        })),
     );
     const deals = detectDeals(listings, query.setTotal, Date.parse(capturedAt));
-    const messages = await prices.saveRefresh(card.id, capturedAt, lang ? 'aspect' : 'title', stats, sample, deals, (repo) =>
-      recordAlerts(repo, card, capturedAt, stats, deals),
+    const messages = await prices.saveRefresh(
+      card.id,
+      capturedAt,
+      lang ? 'aspect' : 'title',
+      stats,
+      sample,
+      deals,
+      (repo) => recordAlerts(repo, card, capturedAt, stats, deals),
+      result.items.length,
     );
     if (mailer) for (const m of messages) void mailer(m.to, m.text).catch(() => log.warn('Échec SMTP, notification conservée dans la collection'));
     const status = listings.length ? 'ok' : 'no_listings';
@@ -200,7 +228,7 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
     /** À brancher sur EbayClient.onCall : chaque requête envoyée est comptée dans le quota du jour. */
     countCall() {
       callsThisCycle++;
-      providers.countCall(PROVIDER).catch((e) => log.error('comptage quota', e));
+      return providers.countCall(PROVIDER, false, config.EBAY_DAILY_CALL_BUDGET);
     },
   };
 }

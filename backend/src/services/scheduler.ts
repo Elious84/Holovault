@@ -67,6 +67,7 @@ export function createScheduler(d: SchedulerDeps) {
 
     market: () =>
       exclusive('market', async () => {
+        await d.prices.purgeExpired();
         const r = await d.priceRefresh.runCycle();
         lastCycle = { ...r, at: new Date().toISOString() };
         if (r.status !== 'skipped' && r.refreshed > 0) {

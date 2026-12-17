@@ -1,4 +1,4 @@
-// eBay France — API officielle Browse (annonces actives d'eBay.fr, vendeurs situés en France, prix en €).
+// eBay France — API officielle Browse (annonces actives d'eBay.fr, articles situés en France, prix en €).
 // Les ventes conclues (Marketplace Insights API) sont réservées aux partenaires agréés par eBay :
 // HoloVault s'appuie donc sur les prix demandés des annonces à prix fixe.
 import { HttpError, requestJson } from './http.ts';
@@ -12,12 +12,14 @@ export interface LanguageAspect {
 }
 
 export interface EbaySearchResult {
+  nextOffset?: number;
   total: number;
   items: EbayItemSummary[];
   aspects: { name: string; values: { value: string; count: number }[] }[];
 }
 
 interface SearchResponse {
+  next?: string;
   total?: number;
   itemSummaries?: EbayItemSummary[];
   refinement?: {
@@ -56,14 +58,15 @@ export class EbayClient {
   }
 
   /**
-   * Recherche des annonces à prix fixe sur eBay.fr, vendeurs situés en France, en euros.
+   * Recherche des annonces à prix fixe sur eBay.fr, articles situés en France, en euros.
    * Avec `language`, eBay filtre lui-même sur l'aspect « Langue : Français ».
    */
-  async search(q: string, language: LanguageAspect | null): Promise<EbaySearchResult> {
+  async search(q: string, language: LanguageAspect | null, offset = 0): Promise<EbaySearchResult> {
     const params = new URLSearchParams({
       q,
       category_ids: this.opts.categoryId,
       limit: '200',
+      offset: String(offset),
       fieldgroups: 'MATCHING_ITEMS,ASPECT_REFINEMENTS',
       filter: 'buyingOptions:{FIXED_PRICE},itemLocationCountry:FR,priceCurrency:EUR,price:[1..]',
     });
@@ -88,7 +91,8 @@ export class EbayClient {
       } else throw e;
     }
     return {
-      total: d.total ?? 0,
+      nextOffset: d.next ? offset + 200 : undefined,
+      total: d.total ?? d.itemSummaries?.length ?? 0,
       items: d.itemSummaries ?? [],
       aspects: (d.refinement?.aspectDistributions ?? []).map((a) => ({
         name: a.localizedAspectName,

@@ -1,17 +1,28 @@
+import { freshSince } from '../services/deals.ts';
 import type { DB } from '../db/index.ts';
 import type { NotificationRow } from '../db/schema.ts';
 
 export function alertsRepo(db: DB) {
   return {
     async list(user: number, email: string) {
-      const items = await db
+      const now = new Date();
+      const rows = await db
         .selectFrom('notifications')
         .innerJoin('cards', 'cards.id', 'notifications.card_id')
+        .leftJoin('deals', (j) =>
+          j
+            .onRef('deals.card_id', '=', 'notifications.card_id')
+            .onRef('deals.url', '=', 'notifications.url')
+            .on('deals.captured_at', '>', freshSince(now.getTime()))
+            .on((eb) => eb.or([eb('deals.ends_at', 'is', null), eb('deals.ends_at', '>', now.toISOString())])),
+        )
         .selectAll('notifications')
+        .select('deals.url as live')
         .select('cards.name')
         .where('user_id', '=', user)
         .orderBy('created_at', 'desc')
         .execute();
+      const items = rows.map(({ live, ...n }) => (n.threshold === null && !live ? { ...n, url: null, price: null } : n));
       const opt = await db.selectFrom('alert_email').select('email').where('user_id', '=', user).executeTakeFirst();
       return { items, email: opt?.email === email };
     },

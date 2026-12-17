@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { startFakes, startApp, client, type FakeState } from './helpers.ts';
+import { freshSince } from '../services/deals.ts';
+
+test('une annonce ne reste jamais affichée six heures après son relevé', () => {
+  assert.equal(freshSince(21600000), new Date(0).toISOString());
+});
+test('pagination, continuité, modification et disparition des annonces', async (t) => {
+  const state: FakeState = { ebayMode: 'ok', ebayCalls: 0, aspectSeen: [], listings: Array.from({ length: 201 }, () => ['Dracaufeu ex 199/165 FR NM', 100]) };
+  const fake = await startFakes(state);
+  t.after(fake.close);
+  const app = await startApp(fake.base);
+  t.after(app.close);
+  const { catalog, repos, priceRefresh } = app.ctx;
+  await catalog.run();
+  const card = (await repos.cards.get('sv03.5-199'))!;
+  const run = () => priceRefresh.refreshCard(card);
+  await run();
+  const quality = async () => (await client(app.base)('GET', '/api/quality')).body;
+  assert.equal((await quality()).accepted, 201);
+  assert.ok(state.aspectSeen.length >= 3);
+  const first = (await repos.prices.sample(card.id))[0]!;
+  state.listings![0]![1] = 80;
+  await run();
+  const changed = (await repos.prices.sample(card.id))[0]!;
+  assert.equal(changed.previous_price, 100);
+  assert.equal(changed.first_seen, first.first_seen);
+  assert.equal(changed.price, 80);
+  state.listings = [];
+  await run();
+  assert.deepEqual(await repos.prices.sample(card.id), []);
+  assert.equal((await quality()).accepted, 0);
+  state.listings = Array.from({ length: 1001 }, () => ['Dracaufeu ex 199/165 FR NM', 100]);
+  await assert.rejects(run, /incomplète/);
+  assert.equal((await quality()).incomplete, 1);
+  assert.deepEqual(await repos.prices.sample(card.id), []);
+  await repos.providers.countCall('quota', false, 1);
+  await assert.rejects(repos.providers.countCall('quota', false, 1), /Quota/);
+});

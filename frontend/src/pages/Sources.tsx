@@ -1,5 +1,5 @@
 // État des sources de données : configuration eBay, quota, santé des API, derniers relevés.
-import { useStatus } from '../api/queries';
+import { useStatus, useQuality } from '../api/queries';
 import { ErrorState, Panel, SectionHeader, Skeleton } from '../components/ui/primitives';
 import { cx } from '../components/ui/cx';
 import { ago, dateTime, num } from '../lib/format';
@@ -13,6 +13,7 @@ const REASONS: Record<string, string> = {
 
 export default function Sources() {
   const st = useStatus();
+  const quality = useQuality();
   if (st.isError) return <ErrorState error={st.error} retry={() => st.refetch()} />;
   if (!st.data) return <Skeleton className="h-96" />;
   const s = st.data;
@@ -25,6 +26,33 @@ export default function Sources() {
     <div className="mx-auto max-w-5xl animate-rise">
       <SectionHeader icon="🛰️" title="État des sources" sub={`Relevé du marché toutes les ${s.refreshMinutes} minutes · mis à jour ${ago(s.serverTime)}`} />
 
+      <Panel className="mb-5">
+        <h2 className="font-bold text-lg">Qualité de la collecte · 6 dernières heures</h2>
+        {quality.isError ? (
+          <ErrorState error={quality.error} retry={() => quality.refetch()} />
+        ) : !quality.data ? (
+          <Skeleton className="h-20" />
+        ) : !quality.data.cards ? (
+          <p className="text-muted">Aucun relevé récent à contrôler.</p>
+        ) : (
+          <>
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
+              {Object.entries({
+                Cartes: quality.data.cards,
+                'Résultats reçus': quality.data.received,
+                'Annonces retenues': quality.data.accepted,
+                'Recherches incomplètes': quality.data.incomplete,
+              }).map(([label, n]) => (
+                <div key={label}>
+                  <dt className="text-sm text-muted">{label}</dt>
+                  <dd className="text-xl font-mono">{num(n)}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-sm text-muted mt-2">Dernière recherche par carte. Une recherche incomplète ne produit ni nouvelle cote ni alerte.</p>
+          </>
+        )}
+      </Panel>
       <div className="grid gap-5 md:grid-cols-2">
         <Panel>
           <h2 className="flex items-center justify-between text-lg font-bold">
@@ -42,8 +70,8 @@ export default function Sources() {
                   Crée un jeu de clés <b className="text-ink">Production</b> (App ID / Cert ID).
                 </li>
                 <li>
-                  Copie <code className="text-ink">backend/.env.example</code> en <code className="text-ink">backend/.env</code> et renseigne <code className="text-ink">EBAY_CLIENT_ID</code> et{' '}
-                  <code className="text-ink">EBAY_CLIENT_SECRET</code>.
+                  Copie <code className="text-ink">backend/.env.example</code> en <code className="text-ink">backend/.env</code> et renseigne{' '}
+                  <code className="text-ink">EBAY_CLIENT_ID</code> et <code className="text-ink">EBAY_CLIENT_SECRET</code>.
                 </li>
                 <li>
                   Vérifie les clés avec <code className="text-ink">npm run check:ebay</code>, puis relance le serveur : le premier relevé démarre dans les 5 minutes.
@@ -53,9 +81,13 @@ export default function Sources() {
           ) : (
             <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
               <dt className="text-muted">Place de marché</dt>
-              <dd>{s.ebay.marketplace} · vendeurs en France · €</dd>
+              <dd>{s.ebay.marketplace} · articles en France · €</dd>
               <dt className="text-muted">Filtre de langue</dt>
-              <dd>{s.ebay.languageFilter.method === 'aspect' ? `eBay : ${s.ebay.languageFilter.name} = ${s.ebay.languageFilter.value}` : 'détection dans le titre (le filtre eBay sera détecté au premier relevé)'}</dd>
+              <dd>
+                {s.ebay.languageFilter.method === 'aspect'
+                  ? `eBay : ${s.ebay.languageFilter.name} = ${s.ebay.languageFilter.value}`
+                  : 'détection dans le titre (le filtre eBay sera détecté au premier relevé)'}
+              </dd>
               <dt className="text-muted">Dernier succès</dt>
               <dd>{ebay?.last_success_at ? `${dateTime(ebay.last_success_at)} (${ago(ebay.last_success_at)})` : '—'}</dd>
               {ebay?.last_error && (
@@ -141,5 +173,9 @@ export default function Sources() {
 }
 
 function Dot({ tone }: { tone: 'up' | 'warn' | 'down' }) {
-  return <span className={cx('size-3 rounded-full', tone === 'up' && 'bg-up shadow-[0_0_10px_var(--color-up)]', tone === 'warn' && 'bg-ember', tone === 'down' && 'bg-down')} />;
+  return (
+    <span
+      className={cx('size-3 rounded-full', tone === 'up' && 'bg-up shadow-[0_0_10px_var(--color-up)]', tone === 'warn' && 'bg-ember', tone === 'down' && 'bg-down')}
+    />
+  );
 }

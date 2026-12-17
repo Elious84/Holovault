@@ -17,6 +17,9 @@ const MIN_PRICE_MOVERS = 2;
 export function marketRouter(ctx: AppContext) {
   const r = Router();
   const { repos, view } = ctx;
+  r.get('/quality', async (_req, res) => {
+    res.json(await repos.prices.quality(freshSince(Date.now())));
+  });
   r.get('/opportunities', async (req, res) => {
     const q = parse(
       z.object({

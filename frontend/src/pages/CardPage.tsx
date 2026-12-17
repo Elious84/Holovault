@@ -173,8 +173,9 @@ export default function CardPage() {
                       <span className="min-w-0 truncate text-muted">
                         <span className="mr-2 rounded bg-white/5 px-1.5 py-0.5 text-[11px] font-bold text-ink">{l.grade ?? SEGMENTS[l.segment].short}</span>
                         {l.title}
+                        {l.first_seen&&<small className="block text-muted">Vue depuis le {dateTime(l.first_seen)}</small>}
                       </span>
-                      <b className="tnum shrink-0 font-mono">{eur(l.price)}</b>
+                      <b className="tnum shrink-0 font-mono">{eur(l.price,2)}{l.previous_price!=null&&<small className="block text-muted">Avant {eur(l.previous_price,2)}</small>}</b>
                     </a>
                   </li>
                 ))}

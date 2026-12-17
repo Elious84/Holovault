@@ -2,7 +2,7 @@ import type { Deal } from '../db/schema.ts';
 import { normalize, priceStats, type ParsedListing } from '../providers/ebayParse.ts';
 
 export const DEFAULT_DISCOUNT = 15;
-export const freshSince = (now: number) => new Date(now - 86400000).toISOString();
+export const freshSince = (now: number) => new Date(now - 6 * 3600000).toISOString();
 
 function comparableKey(l: ParsedListing, total: number | null, now: number) {
   const title = normalize(l.title);

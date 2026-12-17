@@ -26,10 +26,11 @@ export async function request(url: string, opts: RequestOptions = {}): Promise<R
   const { timeoutMs = 15_000, retries = 2, onAttempt, ...init } = opts;
   let last: HttpError | undefined;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    await onAttempt?.();
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      onAttempt?.();
+
       const res = await fetch(url, { ...init, signal: ctrl.signal });
       if (res.ok) return res;
       const body = await res.text().catch(() => '');

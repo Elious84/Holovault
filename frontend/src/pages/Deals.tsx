@@ -49,7 +49,7 @@ export default function Deals() {
             </Button>
           ) : undefined
         }
-        sub="Prix demandés sur eBay.fr hors port, relevés depuis moins de 24 h. Médiane d’au moins cinq autres offres de même état."
+        sub="Prix demandés sur eBay.fr hors port, relevés depuis moins de 6 h. Médiane d’au moins cinq autres offres de même état."
       />
       <Panel>
         {meta.isError ? (

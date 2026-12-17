@@ -142,7 +142,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <footer className="border-t border-line px-5 pt-7 pb-28 text-center text-[13px] text-muted lg:pb-10">
         <p>
-          Prix : <b className="text-ink">eBay.fr</b> (prix demandés hors port, annonces actives à prix fixe de vendeurs en France, cartes en français) · Catalogue et visuels : <b className="text-ink">TCGdex</b> ·{' '}
+          Prix : <b className="text-ink">eBay.fr</b> (prix demandés hors port, annonces actives à prix fixe pour des articles en France, cartes en français) · Catalogue et visuels : <b className="text-ink">TCGdex</b> ·{' '}
           <Link to="/methode" className="text-volt hover:underline">
             Méthode
           </Link>{' '}

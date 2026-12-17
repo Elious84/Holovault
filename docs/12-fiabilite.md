@@ -1,0 +1,7 @@
+# Fiabilité des annonces
+
+Une offre est suivie par carte et identifiant eBay pendant sa présence dans les relevés. La base conserve sa première observation, le prix précédent et la date du dernier changement. Une absence ne prouve jamais une vente. La fiche montre au maximum les 30 offres les moins chères. Les lignes expirées disparaissent de la lecture après six heures ou à la fin déclarée. Le cycle de collecte les purge. Une notification ancienne reste un événement privé, son lien et son prix sont masqués sans offre active correspondante.
+
+Le plafond de six heures suit la [licence API eBay, section sur la fraîcheur des annonces](https://developer.ebay.com/support/api-license-agreement). Le [filtre de localisation](https://developer.ebay.com/api-docs/buy/static/ref-buy-browse-filters.html) concerne l’article. La résidence du vendeur n’est pas établie.
+
+La page Sources et GET /api/quality comptent le dernier contrôle de chaque carte sur six heures. Une recherche parcourt au plus cinq pages de 200, dans le budget journalier partagé, nouvelles tentatives comprises. Si des pages manquent ou si la déduplication révèle moins de résultats que le total annoncé, les offres sont retirées. Le prix précédent garde sa date. Un incident réseau est signalé séparément dans la santé du fournisseur. Les résultats reçus sont comptés avant filtrage et les annonces retenues après filtrage, avant le calcul statistique.
