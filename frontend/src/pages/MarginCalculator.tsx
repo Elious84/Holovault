@@ -15,7 +15,17 @@ const labels: Record<keyof Costs, string> = {
 };
 export function MarginCalculator({ deal }: { deal: Deal }) {
   const [edits, set] = useState<Partial<Costs>>({});
-  const fields: Costs = { shipping: deal.shipping?.toFixed(2) ?? '', buyer: '', sale: '', rate: '', fixed: '', pack: '', outgoing: '', target: '', ...edits };
+  const fields: Costs = {
+    shipping: deal.shipping?.toFixed(2).replace('.', ',') ?? '',
+    buyer: '',
+    sale: '',
+    rate: '',
+    fixed: '',
+    pack: '',
+    outgoing: '',
+    target: '',
+    ...edits,
+  };
   const result = margin(deal.price, fields);
   return (
     <details className="w-full text-sm">
@@ -29,7 +39,7 @@ export function MarginCalculator({ deal }: { deal: Deal }) {
           <label key={k} className="min-w-0">
             {labels[k]}
             <input
-              className="mt-1 block w-full rounded-xl border border-line bg-panel-solid px-3 h-11"
+              className="mt-1 block w-full scroll-mb-24 rounded-xl border border-line bg-panel-solid px-3 h-11"
               inputMode="decimal"
               placeholder="À saisir"
               value={fields[k]}

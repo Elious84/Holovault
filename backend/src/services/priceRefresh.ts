@@ -1,6 +1,7 @@
+import { verifyCandidates } from './verification.ts';
 import { recordAlerts } from './alerts.ts';
 import { evidence } from './confidence.ts';
-import { detectDeals, independentOffers, comparableKey } from './deals.ts';
+import { independentOffers, comparableKey } from './deals.ts';
 // Relevé des prix du marché français (eBay.fr) : quota journalier, priorités, coupe-circuit.
 // En cas d'échec, rien n'est effacé : les derniers relevés valides restent servis.
 import type { Card, Segment } from '../db/schema.ts';
@@ -73,9 +74,11 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
     if (!lang) {
       // Découverte de l'aspect « Langue » d'eBay.fr, mémorisée pour les relevés suivants
       const found = findLanguageAspect(result.aspects);
-      if (found && !aspectCache) {
-        aspectCache = found;
-        await providers.setMeta(PROVIDER, 'language_aspect', JSON.stringify(found));
+      if (found) {
+        if (!aspectCache) {
+          aspectCache = found;
+          await providers.setMeta(PROVIDER, 'language_aspect', JSON.stringify(found));
+        }
         log.info(`aspect de langue eBay détecté : ${found.name} = ${found.value}`);
         lang = found;
         result = await ebay.search(buildQuery(query), lang);
@@ -92,11 +95,13 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
       await prices.incomplete(card.id, now().toISOString(), result.items.length);
       throw new Error('Recherche eBay incomplète, cote non recalculée');
     }
-    const listings = parseListings(result.items, query, Boolean(lang)).filter((l) => !l.endsAt || Date.parse(l.endsAt) > now().getTime());
+    const foundListings = parseListings(result.items, query, Boolean(lang)).filter((l) => !l.endsAt || Date.parse(l.endsAt) > now().getTime());
     const capturedAt = now().toISOString();
+    const days = await prices.observationDays(card.id, capturedAt);
+    const { listings, deals } = await verifyCandidates(ebay, prices, card.id, foundListings, query, days, now);
     const bySeg = new Map<Segment, ParsedListing[]>();
     for (const l of listings) for (const s of l.segments) bySeg.set(s, [...(bySeg.get(s) ?? []), l]);
-    const days = await prices.observationDays(card.id, capturedAt);
+
     const stats: SnapshotInput[] = [];
     for (const seg of SEGMENTS) {
       const ls = independentOffers(bySeg.get(seg) ?? []);
@@ -126,7 +131,7 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
           grade: l.grade,
         })),
     );
-    const deals = detectDeals(listings, query.setTotal, Date.parse(capturedAt), days);
+
     const messages = await prices.saveRefresh(
       card.id,
       capturedAt,
@@ -137,7 +142,7 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
       (repo) => recordAlerts(repo, card, capturedAt, stats, deals),
       result.items.length,
     );
-    if (mailer) for (const m of messages) void mailer(m.to, m.text).catch(() => log.warn('Échec SMTP, notification conservée dans la collection'));
+    if (mailer) await pool(messages, 3, async (m) => mailer(m.to, m.text).catch(() => log.warn('Échec SMTP, notification conservée dans la collection')));
     const status = listings.length ? 'ok' : 'no_listings';
     await cards.markChecked(card.id, status, capturedAt);
     return { listings: listings.length, status };

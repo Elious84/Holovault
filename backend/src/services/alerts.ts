@@ -46,7 +46,15 @@ export async function recordAlerts(
       await repo.active(w.user_id, card.id, active);
       if (active && median !== null) await add('threshold:' + at, median, w.alert_below, null);
     }
-    for (const d of deals) if (d.segment === w.segment && d.discount >= DEFAULT_DISCOUNT) await add('deal:' + d.item_id, d.price, null, d.url);
+    for (const d of deals)
+      if (
+        d.verified_at &&
+        Date.now() - Date.parse(d.verified_at) < 60000 &&
+        (!d.ends_at || Date.parse(d.ends_at) > Date.now()) &&
+        d.segment === w.segment &&
+        d.discount >= DEFAULT_DISCOUNT
+      )
+        await add('deal:' + d.item_id, d.price, null, d.url);
   }
   return mail;
 }

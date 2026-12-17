@@ -11,6 +11,10 @@ export interface LanguageAspect {
   value: string; // ex. « Français »
 }
 
+export interface ItemDetail extends EbayItemSummary {
+  estimatedAvailabilities?: { estimatedAvailabilityStatus?: string; estimatedAvailableQuantity?: number }[];
+  localizedAspects?: { name: string; value: string }[];
+}
 export interface EbaySearchResult {
   nextOffset?: number;
   total: number;
@@ -49,6 +53,28 @@ export class EbayClient {
     if (this.opts.deliveryZip) headers['X-EBAY-C-ENDUSERCTX'] = 'contextualLocation=' + encodeURIComponent('country=FR,zip=' + this.opts.deliveryZip);
     return headers;
   }
+  async item(id: string): Promise<ItemDetail> {
+    const url = this.opts.apiBase + '/buy/browse/v1/item/' + encodeURIComponent(id);
+    const load = async () =>
+      requestJson<ItemDetail>(url, {
+        headers: {
+          Authorization: 'Bearer ' + (await this.getToken()),
+          'X-EBAY-C-MARKETPLACE-ID': EBAY_MARKETPLACE,
+          'Accept-Language': 'fr-FR',
+          ...this.shippingHeaders(),
+        },
+        onAttempt: this.opts.onCall,
+        retries: 0,
+        timeoutMs: 6000,
+      });
+    const data = await load().catch((e) => {
+      if (!(e instanceof HttpError) || e.status !== 401) throw e;
+      this.token = null;
+      return load();
+    });
+    return { ...data, deliveryZip: this.opts.deliveryZip };
+  }
+
   private async getToken() {
     if (this.token && this.token.exp > Date.now()) return this.token.value;
     const basic = Buffer.from(`${this.opts.clientId}:${this.opts.clientSecret}`).toString('base64');

@@ -70,3 +70,7 @@ La première version (v1) est conservée dans [archive/v1](archive/v1/).
 - [Notifications de collection et email facultatif](docs/11-alertes.md) dans /collection.
 
 Les nouvelles annonces décotées et les notifications apparaissent après les prochains relevés réussis. Les tests d’intégration utilisent des serveurs factices et ne nécessitent pas de clés eBay. Pour examiner la démo existante sur une installation neuve, lancer npm run build puis npm run demo:online --prefix backend sur le port 4001. Cette commande reconstruit la base de démonstration à partir du fichier fourni. Son historique simulé est réservé au mode démo, sans collecte ni envoi d’email.
+
+### Fiabilité des relevés
+
+Consulter [la méthode, les limites et les contrôles](docs/12-fiabilite.md). La page /sources présente les volumes reçus et les recherches incomplètes. La page /bonnes-affaires détaille la confiance, la vérification de disponibilité et le calcul de marge. Pour la livraison, définir éventuellement EBAY_DELIVERY_ZIP avec un code postal français de référence public. Aucun prix de revente n’est renseigné automatiquement.

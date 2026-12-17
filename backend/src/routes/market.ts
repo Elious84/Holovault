@@ -1,5 +1,5 @@
 import { opportunities } from '../services/opportunities.ts';
-import {explainDeals} from '../services/confidence.ts';
+import { explainDeals } from '../services/confidence.ts';
 import { DEFAULT_DISCOUNT, freshSince } from '../services/deals.ts';
 import { SEGMENTS } from '../db/schema.ts';
 // Marché global : indicateurs, indice historique, plus fortes hausses/baisses, cartes les plus consultées.

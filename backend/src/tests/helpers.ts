@@ -12,16 +12,47 @@ import { createContext } from '../context.ts';
 import { createApp } from '../app.ts';
 
 export interface FakeState {
-  listings?: [string,number,string?][];
+  detail?: 'gone' | 'expired' | 'changed' | 'foreign' | 'sold' | 'uncertain' | 'error' | 'ok';
+  itemCalls?: number;
+  listings?: [string, number, string?][];
   ebayMode: 'ok' | 'down' | 'unauthorized';
   ebayCalls: number;
   aspectSeen: string[];
 }
 
 const CARDS: Record<string, object> = {
-  'sv03.5-199': { id: 'sv03.5-199', localId: '199', name: 'Dracaufeu-ex', category: 'Pokémon', rarity: 'Illustration spéciale rare', illustrator: 'mingo', image: 'https://assets.tcgdex.net/fr/sv/sv03.5/199', types: ['Feu'], hp: 330, set: { id: 'sv03.5', name: '151' } },
-  'sv03.5-200': { id: 'sv03.5-200', localId: '200', name: 'Tortank-ex', category: 'Pokémon', rarity: 'Illustration spéciale rare', image: 'https://assets.tcgdex.net/fr/sv/sv03.5/200', types: ['Eau'], set: { id: 'sv03.5', name: '151' } },
-  'base1-4': { id: 'base1-4', localId: '4', name: 'Dracaufeu', category: 'Pokémon', rarity: 'Rare', image: 'https://assets.tcgdex.net/fr/base/base1/4', types: ['Feu'], set: { id: 'base1', name: 'Set de Base' } },
+  'sv03.5-199': {
+    id: 'sv03.5-199',
+    localId: '199',
+    name: 'Dracaufeu-ex',
+    category: 'Pokémon',
+    rarity: 'Illustration spéciale rare',
+    illustrator: 'mingo',
+    image: 'https://assets.tcgdex.net/fr/sv/sv03.5/199',
+    types: ['Feu'],
+    hp: 330,
+    set: { id: 'sv03.5', name: '151' },
+  },
+  'sv03.5-200': {
+    id: 'sv03.5-200',
+    localId: '200',
+    name: 'Tortank-ex',
+    category: 'Pokémon',
+    rarity: 'Illustration spéciale rare',
+    image: 'https://assets.tcgdex.net/fr/sv/sv03.5/200',
+    types: ['Eau'],
+    set: { id: 'sv03.5', name: '151' },
+  },
+  'base1-4': {
+    id: 'base1-4',
+    localId: '4',
+    name: 'Dracaufeu',
+    category: 'Pokémon',
+    rarity: 'Rare',
+    image: 'https://assets.tcgdex.net/fr/base/base1/4',
+    types: ['Feu'],
+    set: { id: 'base1', name: 'Set de Base' },
+  },
 };
 
 const LISTINGS: Record<string, [string, number, string?][]> = {
@@ -49,6 +80,29 @@ export async function startFakes(state: FakeState) {
       if (state.ebayMode === 'unauthorized') return json(401, { error: 'invalid_client' });
       return json(200, { access_token: 'tok', expires_in: 7200 });
     }
+    if (url.pathname.startsWith('/buy/browse/v1/item/')) {
+      state.ebayCalls++;
+      state.itemCalls = (state.itemCalls ?? 0) + 1;
+      const itemId = decodeURIComponent(url.pathname.split('/').at(-1)!);
+      const i = Number(itemId.split('|')[1]);
+      const row = state.listings?.[i];
+      if (!row || state.detail === 'gone') return json(404, {});
+      if (state.detail === 'error') return json(503, {});
+      return json(200, {
+        itemId,
+        title: row[0],
+        itemWebUrl: 'https://www.ebay.fr/itm/' + i,
+        price: { currency: 'EUR', value: String(state.detail === 'changed' ? row[1] + 1 : row[1]) },
+        itemLocation: { country: 'FR' },
+        buyingOptions: ['FIXED_PRICE'],
+        conditionId: row[2] ?? '4000',
+        localizedAspects: [{ name: 'Langue', value: state.detail === 'foreign' ? 'Anglais' : 'Français' }],
+        itemEndDate: new Date(Date.now() + (state.detail === 'expired' ? -1000 : 3600000)).toISOString(),
+        estimatedAvailabilities: state.detail === 'uncertain' ? [] : [{ estimatedAvailabilityStatus: state.detail === 'sold' ? 'OUT_OF_STOCK' : 'IN_STOCK' }],
+        shippingOptions:
+          req.headers['x-ebay-c-enduserctx'] === 'contextualLocation=country%3DFR%2Czip%3D69001' ? [{ shippingCost: { currency: 'EUR', value: '4.50' } }] : [],
+      });
+    }
     if (url.pathname === '/buy/browse/v1/item_summary/search') {
       state.ebayCalls++;
       if (state.ebayMode === 'down') return json(503, { errors: [] });
@@ -57,28 +111,50 @@ export async function startFakes(state: FakeState) {
       const rows = state.listings ?? LISTINGS[url.searchParams.get('q') ?? ''] ?? [];
       return json(200, {
         total: rows.length,
-        next: Number(url.searchParams.get('offset'))+200<rows.length?'next':undefined,
-        itemSummaries: rows.map(([title, price, conditionId], i) => ({
-          itemId: `v1|${i}|${title.length}`,
-          title,
-          price: { value: String(price), currency: 'EUR' },
-          itemWebUrl: `https://www.ebay.fr/itm/${i}`,
-          conditionId: conditionId ?? '4000',
-          itemLocation: { country: 'FR' },
-          buyingOptions: ['FIXED_PRICE'],
-        })).slice(Number(url.searchParams.get('offset')),Number(url.searchParams.get('offset'))+200),
-        refinement: { aspectDistributions: [{ localizedAspectName: 'Langue', aspectValueDistributions: [{ localizedAspectValue: 'Français', matchCount: 4 }, { localizedAspectValue: 'Japonais', matchCount: 1 }] }] },
+        next: Number(url.searchParams.get('offset')) + 200 < rows.length ? 'next' : undefined,
+        itemSummaries: rows
+          .map(([title, price, conditionId], i) => ({
+            itemId: `v1|${i}|${title.length}`,
+            title,
+            price: { value: String(price), currency: 'EUR' },
+            itemWebUrl: `https://www.ebay.fr/itm/${i}`,
+            conditionId: conditionId ?? '4000',
+            itemLocation: { country: 'FR' },
+            buyingOptions: ['FIXED_PRICE'],
+          }))
+          .slice(Number(url.searchParams.get('offset')), Number(url.searchParams.get('offset')) + 200),
+        refinement: {
+          aspectDistributions: [
+            {
+              localizedAspectName: 'Langue',
+              aspectValueDistributions: [
+                { localizedAspectValue: 'Français', matchCount: 4 },
+                { localizedAspectValue: 'Japonais', matchCount: 1 },
+              ],
+            },
+          ],
+        },
       });
     }
     // ── TCGdex
     if (url.pathname === '/cards' && url.searchParams.has('rarity')) {
-      return json(200, Object.values(CARDS).filter((c) => (c as { rarity: string }).rarity === url.searchParams.get('rarity')?.replace(/^eq:/, '')));
+      return json(
+        200,
+        Object.values(CARDS).filter((c) => (c as { rarity: string }).rarity === url.searchParams.get('rarity')?.replace(/^eq:/, '')),
+      );
     }
     if (url.pathname === '/cards' && url.searchParams.has('name')) return json(200, []);
     const card = url.pathname.match(/^\/cards\/(.+)$/);
     if (card) return CARDS[decodeURIComponent(card[1] as string)] ? json(200, CARDS[decodeURIComponent(card[1] as string)]) : json(404, {});
     const set = url.pathname.match(/^\/sets\/(.+)$/);
-    if (set) return json(200, { id: set[1], name: set[1] === 'base1' ? 'Set de Base' : '151', releaseDate: set[1] === 'base1' ? '1999-01-09' : '2023-09-22', cardCount: { official: set[1] === 'base1' ? 102 : 165 }, serie: { id: 'sv', name: 'Écarlate et Violet' } });
+    if (set)
+      return json(200, {
+        id: set[1],
+        name: set[1] === 'base1' ? 'Set de Base' : '151',
+        releaseDate: set[1] === 'base1' ? '1999-01-09' : '2023-09-22',
+        cardCount: { official: set[1] === 'base1' ? 102 : 165 },
+        serie: { id: 'sv', name: 'Écarlate et Violet' },
+      });
     json(404, {});
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));

@@ -150,6 +150,9 @@ export default function Deals() {
                 <p className="text-xs text-muted">
                   {SEGMENTS[d.segment].label} · {dateTime(d.captured_at)}
                 </p>
+                <p className="mt-1 text-xs text-muted">
+                  {d.verified_at ? 'Prix et disponibilité contrôlés le ' + dateTime(d.verified_at) : 'Repérée en recherche · disponibilité à vérifier'}
+                </p>
                 <ConfidenceDetails value={d.confidence} />
               </div>
               <div className="tnum">

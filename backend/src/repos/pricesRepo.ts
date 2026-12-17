@@ -187,6 +187,13 @@ export function pricesRepo(db: DB) {
         .orderBy('item_id')
         .execute();
     },
+    async alertAudience(cardId: string) {
+      const watchers = await db.selectFrom('watchlist').select(['user_id', 'segment']).where('card_id', '=', cardId).execute();
+      const sent = watchers.length
+        ? await db.selectFrom('notifications').select(['user_id', 'event_key']).where('card_id', '=', cardId).where('event_key', 'like', 'deal:%').execute()
+        : [];
+      return { watchers, sent };
+    },
     async observationDays(cardId: string, at: string) {
       const end = at.slice(0, 10);
       const start = new Date(Date.parse(end) - 30 * DAY).toISOString();

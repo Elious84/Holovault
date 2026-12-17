@@ -57,7 +57,7 @@ export function detectDeals(listings: ParsedListing[], total: number | null, now
       if (!median || offers < 5 || l.price >= median) continue;
       results.push({
         evidence: evidence(peers, stats, days.get(l.segment) ?? 0, () => true),
-        item_id: l.itemId,
+        verified_at:null,item_id: l.itemId,
         segment: l.segment,
         title: l.title,
         url: l.url,
