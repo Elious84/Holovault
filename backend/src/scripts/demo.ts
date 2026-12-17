@@ -113,6 +113,7 @@ for (const [cardId, segs] of byCard) {
   for (const s of segs) {
     if (!s.price_median) continue;
     for (let d = days; d >= 1; d--) {
+      if (d > 60 && d % 7 !== 0) continue; // quotidien sur 60 jours, hebdomadaire avant (base légère)
       const p = s.price_median * ratio[d]! * (1 + gauss() * 0.01);
       const r = (lo: number, hi: number) => Math.round(p * (lo + rnd() * (hi - lo)) * 100) / 100;
       rows.push({
