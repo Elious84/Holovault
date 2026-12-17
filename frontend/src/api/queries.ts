@@ -161,6 +161,7 @@ export function useWatchMutations() {
 }
 
 export interface Deal {
+  confidence:import('./types').Confidence|null;
   card_id: string;
   item_id: string;
   name: string;

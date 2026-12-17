@@ -4,7 +4,9 @@ export type Signal = 'strong' | 'buy' | 'watch' | 'hot' | 'avoid' | 'unpriced';
 export type Period = '24h' | '7d' | '30d' | '90d' | '1y' | 'all';
 export type Factor = 'momentum' | 'liquidity' | 'rarity' | 'appeal' | 'maturity' | 'price';
 
+export interface Confidence{score:number;factors:{label:string;weight:number;points:number}[]}
 export interface Price {
+  confidence:Confidence|null;
   segment: Segment;
   median: number | null;
   min: number | null;

@@ -1,4 +1,5 @@
 import { opportunities } from '../services/opportunities.ts';
+import {explainDeals} from '../services/confidence.ts';
 import { DEFAULT_DISCOUNT, freshSince } from '../services/deals.ts';
 import { SEGMENTS } from '../db/schema.ts';
 // Marché global : indicateurs, indice historique, plus fortes hausses/baisses, cartes les plus consultées.
@@ -46,7 +47,7 @@ export function marketRouter(ctx: AppContext) {
       req.query,
     );
     const now = Date.now();
-    res.json({ items: await repos.prices.deals(q, freshSince(now), new Date(now).toISOString()) });
+    res.json({ items: explainDeals(await repos.prices.deals(q, freshSince(now), new Date(now).toISOString())) });
   });
 
   r.get('/market/overview', async (req, res) => {

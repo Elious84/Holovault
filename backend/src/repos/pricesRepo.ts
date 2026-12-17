@@ -6,6 +6,7 @@ import type { Deal, ListingsSampleTable, PriceLatest, Segment } from '../db/sche
 import type { PriceStats } from '../providers/ebayParse.ts';
 
 export interface SnapshotInput extends PriceStats {
+  evidence?: string | null;
   segment: Segment;
   offers_total: number | null;
 }
@@ -66,7 +67,7 @@ export function pricesRepo(db: DB) {
       }
       return db.transaction().execute(async (trx) => {
         for (const s of stats) {
-          const { offers_total, segment, ...p } = s;
+          const { offers_total, segment, evidence, ...p } = s;
           await trx
             .insertInto('price_snapshots')
             .values({ card_id: cardId, source: 'ebay_fr', segment, captured_at: capturedAt, currency: 'EUR', lang_method: langMethod, ...p })
@@ -78,6 +79,7 @@ export function pricesRepo(db: DB) {
             source: 'ebay_fr',
             captured_at: capturedAt,
             offers_total,
+            evidence: evidence ?? null,
             lang_method: langMethod,
             change_24h: c['24h'] ?? null,
             change_7d: c['7d'] ?? null,
@@ -184,6 +186,21 @@ export function pricesRepo(db: DB) {
         .orderBy(q.sort === 'recent' ? 'captured_at' : q.sort, q.sort === 'price' ? 'asc' : 'desc')
         .orderBy('item_id')
         .execute();
+    },
+    async observationDays(cardId: string, at: string) {
+      const end = at.slice(0, 10);
+      const start = new Date(Date.parse(end) - 30 * DAY).toISOString();
+      const data = await db
+        .selectFrom('price_snapshots')
+        .select(['segment', sql<number>`count(distinct substr(captured_at,1,10))`.as('days')])
+        .where('card_id', '=', cardId)
+        .where('price_median', 'is not', null)
+        .where('lang_method', '!=', 'demo')
+        .where('captured_at', '>=', start)
+        .where('captured_at', '<', end)
+        .groupBy('segment')
+        .execute();
+      return new Map(data.map((x) => [x.segment, Number(x.days)]));
     },
     latestFor(cardId: string): Promise<PriceLatest[]> {
       return db.selectFrom('price_latest').selectAll().where('card_id', '=', cardId).execute();

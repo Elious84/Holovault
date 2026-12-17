@@ -1,3 +1,4 @@
+import {ConfidenceDetails} from '../components/cards/ConfidenceDetails';
 import { download } from '../lib/csv';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useDeals, useMeta } from '../api/queries';
@@ -130,7 +131,7 @@ export default function Deals() {
                 <p className="text-sm text-muted break-words">{d.title}</p>
                 <p className="text-xs text-muted">
                   {SEGMENTS[d.segment].label} · {dateTime(d.captured_at)}
-                </p>
+                </p><ConfidenceDetails value={d.confidence}/>
               </div>
               <div className="tnum">
                 <strong className="text-xl">{eur(d.price, 2)}</strong> <span className="text-up">{pct(-d.discount / 100)}</span>

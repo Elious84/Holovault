@@ -1,3 +1,4 @@
+import {ConfidenceDetails} from '../components/cards/ConfidenceDetails';
 import { useSearchParams } from 'react-router-dom';
 import type { CompareSeries, Segment } from '../api/types';
 import { eur, pct, dateTime } from '../lib/format';
@@ -180,7 +181,7 @@ export function CompareTable({ series }: { series: CompareSeries[] }) {
                       'Sans cote FR'
                     ) : (
                       <>
-                        <strong className="text-lg">{eur(price.median, 2)}</strong>
+                        <strong className="text-lg">{eur(price.median, 2)}</strong><ConfidenceDetails value={price.confidence}/>
                         <div className="text-xs text-muted">
                           {dateTime(price.capturedAt)} · {price.offers} offres
                         </div>

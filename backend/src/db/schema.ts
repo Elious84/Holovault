@@ -56,6 +56,7 @@ export interface PriceSnapshotsTable extends PriceStats {
 }
 
 export interface PriceLatestTable extends PriceStats {
+  evidence:string|null;
   card_id: string;
   segment: Segment;
   source: string;
@@ -192,6 +193,7 @@ export type UserUpdate = Updateable<UsersTable>;
 export type PriceLatest = Selectable<PriceLatestTable>;
 export type WatchItem = Selectable<WatchlistTable>;
 export interface Deal {
+  evidence:string|null;
   card_id: string;
   item_id: string;
   segment: Segment;

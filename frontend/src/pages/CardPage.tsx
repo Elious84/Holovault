@@ -1,3 +1,4 @@
+import {ConfidenceDetails} from '../components/cards/ConfidenceDetails';
 // Fiche détaillée d'une carte : prix FR par état, historique, prévision, score, annonces sources, collection.
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -107,7 +108,7 @@ export default function CardPage() {
                   'Pas encore relevée (prochains cycles)'
                 )}</span>
             </div>
-            <SegmentTable detail={d} selected={segment} onSelect={setSegment} />
+            <SegmentTable detail={d} selected={segment} onSelect={setSegment} />{seg?.median&&<ConfidenceDetails value={seg.confidence}/>}
             <h3 className="mt-5 font-bold">Prix demandés par source · {SEGMENTS[segment].label}</h3>
             {d.priceSources.map(source=>{
               const price=source.quotes.find(p=>p.segment===segment);

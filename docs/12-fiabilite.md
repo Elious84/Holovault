@@ -11,3 +11,18 @@ La page Sources et GET /api/quality comptent le dernier contrôle de chaque cart
 Un numéro fractionnaire doit être unique et son dénominateur doit correspondre au total officiel si connu. Les variantes explicitement signalées comme reverse, première édition, dédicacées, estampillées ou cartes à erreur sont écartées de la cote standard. Un état contradictoire est écarté. Le titre ne garantit ni l’authenticité ni l’absence d’une variante non mentionnée.
 
 Pour un même segment, la cote retient le prix le moins cher de chaque vendeur identifié dans la réponse. Son nom ne quitte pas le traitement en mémoire. Deux vendeurs inconnus ne sont pas présumés identiques. Pour les bonnes affaires, le groupe de référence exige en plus le numéro complet, le même état précis, la même finition annoncée et, pour les cartes gradées, le même organisme et la même note (9 distinct de 9,5). Les vues générales conservent le groupe 9–9,5. L’absence de précision sur la finition forme un groupe à part.
+
+## Confiance de la cote
+
+La note décrit les données et ne filtre pas les alertes. Chaque composante est bornée puis arrondie au point. Les seuils ci-dessous constituent une grille initiale, à calibrer manuellement sur des annonces réelles.
+
+| Critère | Maximum | Calcul |
+|---|---:|---|
+| Volume | 25 | Proportion de 20 offres après filtrage |
+| Identification | 25 | Part respectant les règles strictes du détecteur, dont fraction et état explicite |
+| Vendeurs | 15 | Proportion de 10 vendeurs distincts connus sur le relevé |
+| Dispersion | 15 | Un moins l’écart interquartile divisé par la médiane, zéro si moins de deux offres |
+| Fraîcheur | 10 | Décroissance linéaire de 10 à 0 en six heures |
+| Historique | 10 | Nombre de jours UTC avec médiane non simulée sur les 30 jours précédents, divisé par 30 |
+
+Pour une annonce, les cinq premières composantes portent sur ses comparables hors candidat. L’historique reste celui du segment de la carte, qui peut être plus large que le groupe de comparaison. Les relevés antérieurs à cette version n’ont pas les métadonnées nécessaires. La note ne représente ni une probabilité ni une authentification.

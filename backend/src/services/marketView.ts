@@ -4,6 +4,7 @@
 import type { Card, CardSet, PriceLatest, Segment } from '../db/schema.ts';
 import type { CardsRepo } from '../repos/cardsRepo.ts';
 import type { PricesRepo } from '../repos/pricesRepo.ts';
+import {confidence} from './confidence.ts';
 import { scoreCard, type ScoreResult } from './scoring.ts';
 
 export interface CardRow {
@@ -21,6 +22,7 @@ export interface CardRow {
   set: { id: string; name: string; serie: string | null; releaseDate: string | null; symbol: string | null; logo: string | null; total: number | null };
   price: {
     segment: Segment;
+    confidence:ReturnType<typeof confidence>;
     median: number | null;
     min: number | null;
     max: number | null;
@@ -45,6 +47,7 @@ export function toPrice(p: PriceLatest | undefined): CardRow['price'] {
   if (!p || !p.offers) return null;
   return {
     segment: p.segment,
+    confidence:confidence(p.evidence,p.captured_at),
     median: p.price_median,
     min: p.price_min,
     max: p.price_max,

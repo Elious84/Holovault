@@ -1,4 +1,5 @@
-import type { Deal } from '../db/schema.ts';
+import { evidence } from './confidence.ts';
+import type { Deal, Segment } from '../db/schema.ts';
 import { normalize, priceStats, type ParsedListing } from '../providers/ebayParse.ts';
 
 export const DEFAULT_DISCOUNT = 15;
@@ -39,7 +40,7 @@ export function independentOffers(listings: ParsedListing[]) {
   return [...bySeller.values()];
 }
 
-export function detectDeals(listings: ParsedListing[], total: number | null, now = Date.now()) {
+export function detectDeals(listings: ParsedListing[], total: number | null, now = Date.now(), days = new Map<Segment, number>()) {
   const groups = new Map<string, ParsedListing[]>();
   for (const l of listings) {
     const key = comparableKey(l, total, now);
@@ -50,9 +51,12 @@ export function detectDeals(listings: ParsedListing[], total: number | null, now
     const group = independentOffers(offersByState);
     if (group.length < 6) continue;
     for (const l of group) {
-      const { price_median: median, offers } = priceStats(group.filter((x) => x.itemId !== l.itemId).map((x) => x.price));
+      const peers = group.filter((x) => x.itemId !== l.itemId);
+      const stats = priceStats(peers.map((x) => x.price));
+      const { price_median: median, offers } = stats;
       if (!median || offers < 5 || l.price >= median) continue;
       results.push({
+        evidence: evidence(peers, stats, days.get(l.segment) ?? 0, () => true),
         item_id: l.itemId,
         segment: l.segment,
         title: l.title,

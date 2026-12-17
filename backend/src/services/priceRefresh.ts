@@ -1,5 +1,6 @@
 import { recordAlerts } from './alerts.ts';
-import { detectDeals, independentOffers } from './deals.ts';
+import { evidence } from './confidence.ts';
+import { detectDeals, independentOffers, comparableKey } from './deals.ts';
 // Relevé des prix du marché français (eBay.fr) : quota journalier, priorités, coupe-circuit.
 // En cas d'échec, rien n'est effacé : les derniers relevés valides restent servis.
 import type { Card, Segment } from '../db/schema.ts';
@@ -95,11 +96,18 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
     const capturedAt = now().toISOString();
     const bySeg = new Map<Segment, ParsedListing[]>();
     for (const l of listings) for (const s of l.segments) bySeg.set(s, [...(bySeg.get(s) ?? []), l]);
+    const days = await prices.observationDays(card.id, capturedAt);
     const stats: SnapshotInput[] = [];
     for (const seg of SEGMENTS) {
       const ls = independentOffers(bySeg.get(seg) ?? []);
       if (!ls.length && seg !== 'raw') continue; // l'absence d'annonce non gradée est un relevé utile (offre nulle)
-      stats.push({ segment: seg, offers_total: seg === 'raw' ? result.total : null, ...priceStats(ls.map((l) => l.price)) });
+      const statsForSegment = priceStats(ls.map((l) => l.price));
+      stats.push({
+        segment: seg,
+        offers_total: seg === 'raw' ? result.total : null,
+        ...statsForSegment,
+        evidence: evidence(ls, statsForSegment, days.get(seg) ?? 0, (l) => !!comparableKey(l, query.setTotal, Date.parse(capturedAt))),
+      });
     }
     const sample = SEGMENTS.flatMap((seg) =>
       listings
@@ -118,7 +126,7 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
           grade: l.grade,
         })),
     );
-    const deals = detectDeals(listings, query.setTotal, Date.parse(capturedAt));
+    const deals = detectDeals(listings, query.setTotal, Date.parse(capturedAt), days);
     const messages = await prices.saveRefresh(
       card.id,
       capturedAt,
