@@ -362,3 +362,14 @@ test('même variation à 7 jours sur la fiche, le comparateur et le tableau de b
   assert.equal((await get('GET', '/api/market/overview?movers=7d')).body.movers.up[0].price.change7d, history.change);
   assert.equal((await get('GET', '/api/cards/' + id)).body.segments.raw.change7d, history.change);
 });
+
+test('filtres de prix et signaux incompatibles', async () => {
+  const get = client(app.base);
+  for (const q of ['min=10&max=9', 'min=-1', 'max=1.009', 'signal=unpriced&priced=1', 'signal=unpriced,buy', 'signal=unpriced&min=0', 'signal=autre'])
+    assert.equal((await get('GET', '/api/cards?' + q)).status, 400, q);
+  assert.equal((await get('GET', '/api/cards?min=0&max=0')).status, 200);
+  assert.ok((await get('GET', '/api/cards?priced=0')).body.items.every((c: { price: unknown }) => !c.price));
+  const { rarityName } = await import('../services/rarity.ts');
+  assert.equal(rarityName('  MAGNIFIQUE  rare '), 'Magnifique');
+  assert.equal(rarityName('illustration speciale rare'), 'Illustration spéciale rare');
+});

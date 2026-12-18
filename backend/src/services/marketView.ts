@@ -4,6 +4,7 @@
 import type { Card, CardSet, PriceLatest, Segment } from '../db/schema.ts';
 import type { CardsRepo } from '../repos/cardsRepo.ts';
 import type { PricesRepo } from '../repos/pricesRepo.ts';
+import {rarityName} from './rarity.ts'
 import { confidence } from './confidence.ts';
 import { scoreCard, type ScoreResult } from './scoring.ts';
 
@@ -74,7 +75,7 @@ export function buildRow(c: Card, s: CardSet | undefined, p: PriceLatest | undef
     lang: c.lang,
     localId: c.local_id,
     number: total ? `${c.local_id}/${total}` : c.local_id,
-    rarity: c.rarity,
+    rarity: rarityName(c.rarity),
     category: c.category,
     illustrator: c.illustrator,
     types: JSON.parse(c.types_json) as string[],
@@ -95,7 +96,7 @@ export function buildRow(c: Card, s: CardSet | undefined, p: PriceLatest | undef
     score: scoreCard({
       name: c.name,
       category: c.category,
-      rarity: c.rarity,
+      rarity: rarityName(c.rarity),
       releaseDate: s?.release_date ?? null,
       capturedAt: price?.capturedAt,
       confidence: price?.confidence?.score,

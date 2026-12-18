@@ -1,5 +1,6 @@
-import {outcomes} from '../services/outcomes.ts'
-import {extensions,median} from '../services/extensions.ts'
+import { outcomes } from '../services/outcomes.ts';
+import { rarityName } from '../services/rarity.ts';
+import { extensions, median } from '../services/extensions.ts';
 import { opportunities } from '../services/opportunities.ts';
 import { explainDeals } from '../services/confidence.ts';
 import { DEFAULT_DISCOUNT, freshSince } from '../services/deals.ts';
@@ -20,8 +21,12 @@ const MIN_PRICE_MOVERS = 2;
 export function marketRouter(ctx: AppContext) {
   const r = Router();
   const { repos, view } = ctx;
-  r.get('/market/results',async(_,res)=>{res.json(outcomes(await repos.market.results()))})
-  r.get('/market/extensions',async(_,res)=>{res.json(extensions(await view.rows()))})
+  r.get('/market/results', async (_, res) => {
+    res.json(outcomes(await repos.market.results()));
+  });
+  r.get('/market/extensions', async (_, res) => {
+    res.json(extensions(await view.rows()));
+  });
   r.get('/quality', async (_req, res) => {
     res.json(await repos.prices.quality(freshSince(Date.now())));
   });
@@ -29,7 +34,10 @@ export function marketRouter(ctx: AppContext) {
     const q = parse(
       z.object({
         set: z.string().optional(),
-        rarity: z.string().optional(),
+        rarity: z
+          .string()
+          .transform((s) => rarityName(s) ?? undefined)
+          .optional(),
         signal: z.enum(['strong', 'buy', 'watch', 'avoid', 'hot']).optional(),
         max: z.coerce.number().nonnegative().optional(),
         offers: z.coerce.number().int().nonnegative().optional(),
@@ -42,7 +50,10 @@ export function marketRouter(ctx: AppContext) {
     const q = parse(
       z.object({
         set: z.string().optional(),
-        rarity: z.string().optional(),
+        rarity: z
+          .string()
+          .transform((s) => rarityName(s) ?? undefined)
+          .optional(),
         segment: z.enum(SEGMENTS).optional(),
         max: z.coerce.number().nonnegative().optional(),
         discount: z.coerce.number().min(0).max(100).default(DEFAULT_DISCOUNT),

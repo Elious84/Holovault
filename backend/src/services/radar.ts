@@ -1,3 +1,4 @@
+import {rarityName} from './rarity.ts'
 import { z } from 'zod';
 import { SEGMENTS, type Deal, type Card } from '../db/schema.ts';
 import { DEFAULT_DISCOUNT } from './deals.ts';
@@ -20,7 +21,7 @@ export function matches(
   return (
     rule.created_at <= first &&
     (!f.set || card.set_id === f.set) &&
-    (!f.rarity || card.rarity === f.rarity) &&
+    (!f.rarity || rarityName(card.rarity)===rarityName(f.rarity)) &&
     (!f.segment || d.segment === f.segment) &&
     d.price <= (f.max ?? Infinity) &&
     d.discount >= f.discount

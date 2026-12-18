@@ -1,3 +1,4 @@
+import { rarityName } from '../services/rarity.ts';
 import { periodChange } from '../services/period.ts';
 import { compareSources, ebaySource } from '../services/sources.ts';
 // Cartes : liste filtrée, fiche détaillée, historique, prévision, comparaison, recherche.
@@ -19,20 +20,35 @@ export const periodSince = (p: string) => {
   return d ? new Date(Date.now() - d * DAY).toISOString() : null;
 };
 
-const listQuery = z.object({
-  q: z.string().max(80).optional(),
-  rarity: z.string().max(60).optional(),
-  set: z.string().max(40).optional(),
-  type: z.string().max(30).optional(),
-  signal: z.string().max(60).optional(),
-  min: z.coerce.number().min(0).optional(),
-  max: z.coerce.number().min(0).optional(),
-  priced: z.enum(['0', '1']).optional(),
-  ids: z.string().max(4000).optional(),
-  sort: z.enum(['score', 'price', 'priceAsc', 'change7d', 'change7dAsc', 'change30d', 'change30dAsc', 'offers', 'newest', 'name', 'checked']).default('score'),
-  limit: z.coerce.number().int().min(1).max(200).default(48),
-  offset: z.coerce.number().int().min(0).default(0),
-});
+const budget = z
+  .string()
+  .regex(/^\d+(?:\.\d{1,2})?$/)
+  .transform(Number)
+  .pipe(z.number().nonnegative());
+const listQuery = z
+  .object({
+    q: z.string().max(80).optional(),
+    rarity: z.string().max(60).optional(),
+    set: z.string().max(40).optional(),
+    type: z.string().max(30).optional(),
+    signal: z.string().max(60).optional(),
+    min: budget.optional(),
+    max: budget.optional(),
+    priced: z.enum(['0', '1']).optional(),
+    ids: z.string().max(4000).optional(),
+    sort: z.enum(['score', 'price', 'priceAsc', 'change7d', 'change7dAsc', 'change30d', 'change30dAsc', 'offers', 'newest', 'name', 'checked']).default('score'),
+    limit: z.coerce.number().int().min(1).max(200).default(48),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .refine((q) => q.min === undefined || q.max === undefined || q.min <= q.max, 'Minimum supérieur au maximum')
+  .refine((q) => {
+    const signals = q.signal?.split(',') ?? [];
+    const empty = signals.includes('unpriced') || q.priced === '0';
+    return (
+      signals.every((s) => ['unpriced', 'watch', 'buy', 'strong', 'avoid', 'hot'].includes(s)) &&
+      !(empty && (q.priced === '1' || q.min !== undefined || q.max !== undefined || signals.some((s) => s !== 'unpriced')))
+    );
+  }, 'Filtres incompatibles');
 
 const n = (v: number | null | undefined, fallback: number) => (v === null || v === undefined ? fallback : v);
 
@@ -46,13 +62,14 @@ export function filterRows(rows: CardRow[], q: z.infer<typeof listQuery>) {
     const t = normalize(q.q);
     list = list.filter((r) => normalize(`${r.name} ${r.set.name} ${r.illustrator ?? ''} ${r.number} ${r.id}`).includes(t));
   }
-  if (q.rarity) list = list.filter((r) => r.rarity === q.rarity);
+  if (q.rarity) list = list.filter((r) => r.rarity === rarityName(q.rarity!));
   if (q.set) list = list.filter((r) => r.set.id === q.set);
   if (q.type) list = list.filter((r) => r.types.includes(q.type as string));
   if (q.signal) {
     const s = new Set(q.signal.split(','));
     list = list.filter((r) => s.has(r.score.signal));
   }
+  if (q.priced === '0') list = list.filter((r) => !r.price?.median);
   if (q.priced === '1') list = list.filter((r) => r.price?.median && r.price.offers > 0);
   if (q.min !== undefined) list = list.filter((r) => (r.price?.median ?? -1) >= (q.min as number));
   if (q.max !== undefined) list = list.filter((r) => r.price?.median !== null && r.price?.median !== undefined && r.price.median <= (q.max as number));

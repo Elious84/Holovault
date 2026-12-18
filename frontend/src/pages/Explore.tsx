@@ -1,7 +1,8 @@
 // Explorer : recherche avancée et filtres (conservés dans l'URL, partageables).
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { updateFilter, validateBudget } from '../lib/filters';
 import { useSearchParams } from 'react-router-dom';
-import { useCards, useMeta, type CardFilters } from '../api/queries';
+import { useExplorer, useMeta, type CardFilters } from '../api/queries';
 import type { Signal } from '../api/types';
 import { CardTile } from '../components/cards/CardTile';
 import { Button, EmptyState, ErrorState, SectionHeader, Skeleton, Spinner } from '../components/ui/primitives';
@@ -24,14 +25,13 @@ const SORTS = [
   ['checked', 'Dernier relevé'],
 ] as const;
 
-const selectCls = 'h-11 w-full min-w-0 rounded-xl md:w-auto border border-line bg-white/5 px-3 text-sm text-ink outline-none transition focus:border-volt [&>option]:bg-panel-solid';
+const selectCls =
+  'h-11 w-full min-w-0 rounded-xl md:w-auto border border-line bg-white/5 px-3 text-sm text-ink outline-none transition focus:border-volt [&>option]:bg-panel-solid';
 
 export default function Explore() {
   const [params, setParams] = useSearchParams();
   const meta = useMeta();
-  const [text, setText] = useState(params.get('q') ?? '');
-  const [pages, setPages] = useState(1);
-
+  const error = validateBudget(params);
   const filters: CardFilters = useMemo(
     () => ({
       q: params.get('q') ?? undefined,
@@ -43,32 +43,17 @@ export default function Explore() {
       max: params.get('max') ? Number(params.get('max')) : undefined,
       priced: (params.get('priced') as '0' | '1' | null) ?? undefined,
       sort: params.get('sort') ?? 'score',
-      limit: PAGE * pages,
+      limit: PAGE,
     }),
-    [params, pages],
+    [params],
   );
-  const cards = useCards(filters);
-
-  const set = (k: string, v: string | null) => {
-    const p = new URLSearchParams(params);
-    if (v) p.set(k, v);
-    else p.delete(k);
-    setParams(p, { replace: true });
-    setPages(1);
-  };
-
-  // Recherche texte : appliquée 250 ms après la frappe
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if ((params.get('q') ?? '') !== text) set('q', text.trim() || null);
-    }, 250);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
-
+  const cards = useExplorer(filters, !error);
+  const set = (key: string, value: string | null) => setParams((current) => updateFilter(current, key, value), { replace: true });
   const signals = new Set((params.get('signal') ?? '').split(',').filter(Boolean));
   const toggleSignal = (s: Signal) => {
     const next = new Set(signals);
+    if (s === 'unpriced' && !signals.has(s)) next.clear();
+    if (s !== 'unpriced') next.delete('unpriced');
     if (next.has(s)) next.delete(s);
     else next.add(s);
     set('signal', [...next].join(',') || null);
@@ -83,7 +68,14 @@ export default function Explore() {
         <div className="grid grid-cols-2 gap-2.5 md:flex md:flex-wrap">
           <label className="col-span-2 flex h-11 min-w-0 flex-1 md:min-w-[220px] items-center gap-2 rounded-xl border border-line bg-white/5 px-3 focus-within:border-volt">
             <span aria-hidden>🔍</span>
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Nom, extension, illustrateur, numéro…" className="w-full bg-transparent text-sm outline-none placeholder:text-dim" aria-label="Recherche" />
+            <input
+              value={params.get('q') ?? ''}
+              maxLength={80}
+              onChange={(e) => set('q', e.target.value)}
+              placeholder="Nom, extension, illustrateur, numéro…"
+              className="w-full bg-transparent text-sm outline-none placeholder:text-dim"
+              aria-label="Recherche"
+            />
           </label>
           <select aria-label="Rareté" className={selectCls} value={params.get('rarity') ?? ''} onChange={(e) => set('rarity', e.target.value || null)}>
             <option value="">Toutes raretés</option>
@@ -91,7 +83,12 @@ export default function Explore() {
               <option key={r}>{r}</option>
             ))}
           </select>
-          <select aria-label="Extension" className={cx(selectCls, 'md:max-w-[230px]')} value={params.get('set') ?? ''} onChange={(e) => set('set', e.target.value || null)}>
+          <select
+            aria-label="Extension"
+            className={cx(selectCls, 'md:max-w-[230px]')}
+            value={params.get('set') ?? ''}
+            onChange={(e) => set('set', e.target.value || null)}
+          >
             <option value="">Toutes les extensions</option>
             {meta.data?.sets.map((s) => (
               <option key={s.id} value={s.id}>
@@ -109,11 +106,34 @@ export default function Explore() {
           </select>
           <div className="flex h-11 min-w-0 items-center gap-1.5 rounded-xl border border-line bg-white/5 px-3 text-sm focus-within:border-volt">
             <span className="text-muted">€</span>
-            <input type="number" min={0} aria-label="Prix minimum" placeholder="min" defaultValue={params.get('min') ?? ''} onBlur={(e) => set('min', e.target.value || null)} className="w-full min-w-0 [appearance:textfield] md:w-16 [&::-webkit-inner-spin-button]:appearance-none bg-transparent outline-none placeholder:text-dim" />
+            <input
+              type="number"
+              min={0}
+              aria-label="Prix minimum"
+              placeholder="min"
+              step="0.01"
+              value={params.get('min') ?? ''}
+              onChange={(e) => set('min', e.target.value || null)}
+              className="w-full min-w-0 [appearance:textfield] md:w-16 [&::-webkit-inner-spin-button]:appearance-none bg-transparent outline-none placeholder:text-dim"
+            />
             <span className="text-dim">–</span>
-            <input type="number" min={0} aria-label="Prix maximum" placeholder="max" defaultValue={params.get('max') ?? ''} onBlur={(e) => set('max', e.target.value || null)} className="w-full min-w-0 [appearance:textfield] md:w-16 [&::-webkit-inner-spin-button]:appearance-none bg-transparent outline-none placeholder:text-dim" />
+            <input
+              type="number"
+              min={0}
+              aria-label="Prix maximum"
+              placeholder="max"
+              step="0.01"
+              value={params.get('max') ?? ''}
+              onChange={(e) => set('max', e.target.value || null)}
+              className="w-full min-w-0 [appearance:textfield] md:w-16 [&::-webkit-inner-spin-button]:appearance-none bg-transparent outline-none placeholder:text-dim"
+            />
           </div>
-          <select aria-label="Tri" className={selectCls} value={params.get('sort') ?? 'score'} onChange={(e) => set('sort', e.target.value === 'score' ? null : e.target.value)}>
+          <select
+            aria-label="Tri"
+            className={selectCls}
+            value={params.get('sort') ?? 'score'}
+            onChange={(e) => set('sort', e.target.value === 'score' ? null : e.target.value)}
+          >
             {SORTS.map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
@@ -128,13 +148,21 @@ export default function Explore() {
               onClick={() => toggleSignal(s)}
               aria-pressed={signals.has(s)}
               style={{ ['--c' as string]: SIGNALS[s].color }}
-              className={cx('rounded-full border px-3 py-1.5 text-[13px] font-bold transition', signals.has(s) ? 'border-transparent bg-[var(--c)] text-night' : 'border-line bg-white/5 text-muted hover:text-ink')}
+              className={cx(
+                'rounded-full border px-3 py-1.5 text-[13px] font-bold transition',
+                signals.has(s) ? 'border-transparent bg-[var(--c)] text-night' : 'border-line bg-white/5 text-muted hover:text-ink',
+              )}
             >
               {SIGNALS[s].label}
             </button>
           ))}
           <label className="ml-1 flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-muted">
-            <input type="checkbox" className="accent-[var(--color-volt)]" checked={params.get('priced') === '1'} onChange={(e) => set('priced', e.target.checked ? '1' : null)} />
+            <input
+              type="checkbox"
+              className="accent-[var(--color-volt)]"
+              checked={params.get('priced') === '1'}
+              onChange={(e) => set('priced', e.target.checked ? '1' : null)}
+            />
             Seulement les cartes cotées
           </label>
           {activeCount > 0 && (
@@ -143,7 +171,6 @@ export default function Explore() {
               variant="quiet"
               className="ml-auto"
               onClick={() => {
-                setText('');
                 setParams(new URLSearchParams(), { replace: true });
               }}
             >
@@ -153,10 +180,21 @@ export default function Explore() {
         </div>
       </div>
 
-      {cards.isError ? (
+      {meta.isError && <ErrorState error={meta.error} retry={() => meta.refetch()} />}
+      {error ? (
+        <p role="alert" className="text-ember">
+          {error}
+        </p>
+      ) : cards.isFetchNextPageError ? (
+        <ErrorState error={cards.error} retry={() => cards.fetchNextPage()} />
+      ) : cards.isError ? (
         <ErrorState error={cards.error} retry={() => cards.refetch()} />
       ) : !cards.data ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4 md:grid-cols-[repeat(auto-fill,minmax(205px,1fr))]">{Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="aspect-[63/110]" />)}</div>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4 md:grid-cols-[repeat(auto-fill,minmax(205px,1fr))]">
+          {Array.from({ length: 12 }, (_, i) => (
+            <Skeleton key={i} className="aspect-[63/110]" />
+          ))}
+        </div>
       ) : (
         <>
           <p className="mb-3.5 flex items-center gap-2 text-sm text-muted">
@@ -164,7 +202,9 @@ export default function Explore() {
             {cards.isFetching && <Spinner />}
           </p>
           {cards.data.total === 0 ? (
-            <EmptyState title="Aucune carte ne correspond">Élargis les filtres, ou utilise la recherche globale (touche /) pour trouver n'importe quelle carte en français.</EmptyState>
+            <EmptyState title="Aucune carte ne correspond">
+              Élargis les filtres, ou utilise la recherche globale (touche /) pour trouver n'importe quelle carte en français.
+            </EmptyState>
           ) : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4 md:grid-cols-[repeat(auto-fill,minmax(205px,1fr))] md:gap-5">
               {cards.data.items.map((c, i) => (
@@ -172,9 +212,9 @@ export default function Explore() {
               ))}
             </div>
           )}
-          {cards.data.items.length < cards.data.total && (
+          {cards.hasNextPage && (
             <div className="mt-8 flex justify-center">
-              <Button onClick={() => setPages((p) => p + 1)} disabled={cards.isFetching}>
+              <Button onClick={() => cards.fetchNextPage()} disabled={cards.isFetching}>
                 {cards.isFetching ? <Spinner /> : null} Afficher plus de cartes
               </Button>
             </div>

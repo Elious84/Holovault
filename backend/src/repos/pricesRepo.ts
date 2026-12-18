@@ -1,3 +1,4 @@
+import {rarityName} from '../services/rarity.ts'
 import { fingerprint } from '../services/review.ts';
 import { freshSince } from '../services/deals.ts';
 import { alertsRepo } from './alertsRepo.ts';
@@ -209,7 +210,7 @@ export function pricesRepo(db: DB) {
         .where('captured_at', '<=', now)
         .where((eb) => eb.or([eb('ends_at', 'is', null), eb('ends_at', '>', now)]));
       if (q.set) query = query.where('cards.set_id', '=', q.set);
-      if (q.rarity) query = query.where('cards.rarity', '=', q.rarity);
+
       if (q.segment) query = query.where('segment', '=', q.segment);
       if (q.max !== undefined) query = query.where('price', '<=', q.max);
       const blocked = new Set((await db.selectFrom('reviews').select('fingerprint').where('verdict', '!=', 'ok').execute()).map((v) => v.fingerprint));
@@ -217,7 +218,7 @@ export function pricesRepo(db: DB) {
         .orderBy(q.sort === 'recent' ? 'captured_at' : q.sort, q.sort === 'price' ? 'asc' : 'desc')
         .orderBy('item_id')
         .execute();
-      return rows.filter((d) => !blocked.has(fingerprint(d.card_id, d.item_id, d.title)));
+      return rows.map(d=>({...d,rarity:rarityName(d.rarity)})).filter((d) => (!q.rarity||q.rarity===d.rarity)&&!blocked.has(fingerprint(d.card_id, d.item_id, d.title)));
     },
     async alertAudience(cardId: string) {
       const watchers = await db.selectFrom('watchlist').select(['user_id', 'segment']).where('card_id', '=', cardId).execute();

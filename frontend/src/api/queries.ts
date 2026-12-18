@@ -1,5 +1,5 @@
 // Requêtes et mutations (TanStack Query) : cache, chargement, erreurs et rafraîchissement centralisés.
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from './client';
 import type { CardDetail, CardRow, CompareSeries, Forecast, HistoryPoint, IndexPoint, Meta, Overview, Period, Segment, Status, User, WatchItem } from './types';
 
@@ -44,15 +44,29 @@ export interface CardFilters {
 export const useStatus = () => useQuery({ queryKey: ['status'], queryFn: () => api<Status>('/api/status'), refetchInterval: 60_000 });
 export const useMeta = () => useQuery({ queryKey: ['meta'], queryFn: () => api<Meta>('/api/meta'), staleTime: 10 * 60_000 });
 export const useOverview = (movers: '24h' | '7d' | '30d') =>
-  useQuery({ queryKey: ['overview', movers],refetchInterval:300000, queryFn: () => api<Overview>(`/api/market/overview${qs({ movers })}`), placeholderData: keepPreviousData });
+  useQuery({
+    queryKey: ['overview', movers],
+    refetchInterval: 300000,
+    queryFn: () => api<Overview>(`/api/market/overview${qs({ movers })}`),
+    placeholderData: keepPreviousData,
+  });
 export const useMarketIndex = (period: Period) =>
-  useQuery({ queryKey: ['index', period],refetchInterval: 300000, queryFn: () => api<{ points: IndexPoint[] }>(`/api/market/index${qs({ period })}`) });
+  useQuery({ queryKey: ['index', period], refetchInterval: 300000, queryFn: () => api<{ points: IndexPoint[] }>(`/api/market/index${qs({ period })}`) });
 export const useCards = (f: CardFilters, enabled = true) =>
   useQuery({
     queryKey: ['cards', f],
     queryFn: () => api<{ total: number; items: CardRow[] }>(`/api/cards${qs({ ...f })}`),
     placeholderData: keepPreviousData,
     enabled,
+  });
+export const useExplorer = (filters: CardFilters, enabled: boolean) =>
+  useInfiniteQuery({
+    queryKey: ['cards', 'explore', filters],
+    enabled,
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => api<{ items: CardRow[]; total: number }>('/api/cards' + qs({ ...filters, offset: pageParam }), { signal }),
+    getNextPageParam: (last, _pages, offset) => (last.items.length && offset + last.items.length < last.total ? offset + last.items.length : undefined),
+    select: (data) => ({ items: data.pages.flatMap((p) => p.items), total: data.pages[0]?.total ?? 0 }),
   });
 export const useCard = (id: string) =>
   useQuery({
@@ -64,16 +78,20 @@ export const useCard = (id: string) =>
 export const useHistory = (id: string, segment: Segment, period: Period) =>
   useQuery({
     queryKey: ['history', id, segment, period],
-    queryFn: () => api<{ points: HistoryPoint[];change:number|null }>(`/api/cards/${encodeURIComponent(id)}/history${qs({ segment, period })}`),
-    refetchInterval:300000,
+    queryFn: () => api<{ points: HistoryPoint[]; change: number | null }>(`/api/cards/${encodeURIComponent(id)}/history${qs({ segment, period })}`),
+    refetchInterval: 300000,
   });
 export const useForecast = (id: string, segment: Segment) =>
-  useQuery({ queryKey: ['forecast', id, segment],refetchInterval:300000, queryFn: () => api<Forecast>(`/api/cards/${encodeURIComponent(id)}/forecast${qs({ segment })}`) });
+  useQuery({
+    queryKey: ['forecast', id, segment],
+    refetchInterval: 300000,
+    queryFn: () => api<Forecast>(`/api/cards/${encodeURIComponent(id)}/forecast${qs({ segment })}`),
+  });
 export const useCompare = (ids: string[], period: Period) =>
   useQuery({
     queryKey: ['compare', ids, period],
     queryFn: () => api<{ series: CompareSeries[] }>(`/api/compare${qs({ ids: ids.join(','), period })}`),
-    refetchInterval:q=>q.state.data?.series.some(s=>s.refreshing)?2500:300000,
+    refetchInterval: (q) => (q.state.data?.series.some((s) => s.refreshing) ? 2500 : 300000),
     enabled: ids.length > 0,
   });
 export const useSearch = (q: string) =>
