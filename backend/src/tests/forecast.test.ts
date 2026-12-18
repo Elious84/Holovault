@@ -18,13 +18,19 @@ test('prévision : refuse de prévoir sans historique suffisant', () => {
   const r = forecast(series(5, 100, 0, 0.01), 0, 0, NOW);
   assert.equal(r.status, 'insufficient');
   assert.match(r.reason ?? '', /Données insuffisantes/);
-  assert.ok(r.horizons.every((h) => !h.available && h.median === undefined), 'aucun chiffre inventé');
+  assert.ok(
+    r.horizons.every((h) => !h.available && h.median === undefined),
+    'aucun chiffre inventé',
+  );
 });
 
 test('prévision : horizons disponibles selon la durée d’historique', () => {
   const r = forecast(series(40, 100, 0, 0.02), 0, 0, NOW);
   assert.equal(r.status, 'ok');
-  assert.deepEqual(r.horizons.map((h) => h.available), [true, true, false]);
+  assert.deepEqual(
+    r.horizons.map((h) => h.available),
+    [true, true, false],
+  );
 });
 
 test('prévision : suit une tendance haussière, fourchette ordonnée', () => {
@@ -64,13 +70,69 @@ test('indice de marché chaîné : l’entrée d’une carte chère ne crée pas
 });
 
 test('score : pas de score sans prix français', () => {
-  const r = scoreCard({ name: 'Dracaufeu-ex', category: 'Pokémon', rarity: 'Illustration spéciale rare', releaseDate: '2023-09-22', median: null, offers: 0, p25: null, p75: null, change7d: null, change30d: null });
+  const r = scoreCard({
+    name: 'Dracaufeu-ex',
+    category: 'Pokémon',
+    rarity: 'Illustration spéciale rare',
+    releaseDate: '2023-09-22',
+    median: null,
+    offers: 0,
+    p25: null,
+    p75: null,
+    change7d: null,
+    change30d: null,
+  });
   assert.equal(r.score, null);
   assert.equal(r.signal, 'unpriced');
 });
 
 test('score : surchauffe détectée', () => {
-  const r = scoreCard({ name: 'Dracaufeu-ex', category: 'Pokémon', rarity: 'Illustration spéciale rare', releaseDate: '2023-09-22', median: 300, offers: 20, p25: 280, p75: 320, change7d: 0.5, change30d: 0.6 }, NOW);
+  const r = scoreCard(
+    {
+      name: 'Dracaufeu-ex',
+      category: 'Pokémon',
+      rarity: 'Illustration spéciale rare',
+      releaseDate: '2023-09-22',
+      median: 300,
+      offers: 20,
+      p25: 280,
+      p75: 320,
+      change7d: 0.5,
+      change30d: 0.6,
+    },
+    NOW,
+  );
   assert.equal(r.signal, 'hot');
   assert.ok(r.reasons.some((x) => /très demandé/.test(x)));
+});
+
+test('Achat fort exige les quatre conditions même avec une note élevée', () => {
+  const c = {
+    name: 'Dracaufeu-ex',
+    category: 'Pokémon',
+    rarity: 'Illustration spéciale rare',
+    releaseDate: '2025-06-01',
+    median: 100,
+    offers: 15,
+    p25: 98,
+    p75: 102,
+    change7d: 0.01,
+    change30d: 0.19,
+    confidence: 80,
+    capturedAt: new Date(NOW - DAY + 1).toISOString(),
+  };
+  assert.equal(scoreCard(c, NOW).signal, 'strong');
+  for (const patch of [
+    { offers: 14 },
+    { confidence: 79 },
+    { confidence: null },
+    { capturedAt: new Date(NOW - DAY).toISOString() },
+    { capturedAt: new Date(NOW + 1).toISOString() },
+    { change30d: null },
+  ]) {
+    const result = scoreCard({ ...c, ...patch }, NOW);
+    assert.notEqual(result.signal, 'strong');
+    assert.ok(result.warnings.length);
+  }
+  assert.equal(scoreCard({ ...c, change7d: 0.6 }, NOW).signal, 'hot');
 });

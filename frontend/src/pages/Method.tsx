@@ -62,7 +62,7 @@ export default function Method() {
       <Panel className="mt-5">
         <h2 className="mb-3 text-lg font-bold">🧮 Score d'investissement</h2>
         <p className="mb-4 text-sm text-muted">
-          Signaux : <SignalChip signal="strong" /> dès 74 · <SignalChip signal="buy" /> dès 63 · <SignalChip signal="watch" /> dès 50 · <SignalChip signal="avoid" /> en dessous · <SignalChip signal="hot" /> si
+          Signaux : <SignalChip signal="strong" /> dès 74 avec au moins 15 offres, une confiance ≥ 80/100, une cote de moins de 24 h et une variation à 30 jours disponible. Sinon le signal reste à surveiller. · <SignalChip signal="buy" /> dès 63 · <SignalChip signal="watch" /> dès 50 · <SignalChip signal="avoid" /> en dessous · <SignalChip signal="hot" /> si
           la hausse est anormale.
         </p>
         <div className="grid gap-3 md:grid-cols-2">

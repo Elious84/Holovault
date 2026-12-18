@@ -22,12 +22,94 @@ const RARITY: Record<string, number> = {
 };
 
 // Noms français officiels
-const ICONS = ['dracaufeu', 'pikachu', 'noctali', 'mew', 'mewtwo', 'lugia', 'rayquaza', 'ectoplasma', 'evoli', 'nymphali', 'mentali', 'amphinobi', 'gardevoir', 'tortank', 'florizarre', 'dracolosse', 'ronflex', 'giratina', 'arceus', 'ho oh', 'leviator'];
-const POPULAR = ['aquali', 'voltali', 'pyroli', 'phyllali', 'givrali', 'mimiqui', 'lucario', 'tyranocif', 'alakazam', 'celebi', 'jirachi', 'darkrai', 'zekrom', 'reshiram', 'sulfura', 'electhor', 'artikodin', 'lanssorien', 'carchacrok', 'carmadura', 'carapuce', 'salameche', 'bulbizarre', 'psykokwak', 'lokhlass', 'latias', 'latios', 'kyogre', 'groudon', 'dialga', 'palkia', 'suicune', 'entei', 'raikou', 'cizayox', 'metalosse', 'drattak', 'feunard', 'arcanin', 'terapagos', 'koraidon', 'miraidon', 'pechaminus', 'zoroark', 'trioxhydre', 'hypocean', 'magicarpe', 'metamorph', 'osselait', 'melofee', 'rondoudou', 'togepi', 'ondine', 'erika', 'cynthia', 'lilie', 'mashynn'];
+const ICONS = [
+  'dracaufeu',
+  'pikachu',
+  'noctali',
+  'mew',
+  'mewtwo',
+  'lugia',
+  'rayquaza',
+  'ectoplasma',
+  'evoli',
+  'nymphali',
+  'mentali',
+  'amphinobi',
+  'gardevoir',
+  'tortank',
+  'florizarre',
+  'dracolosse',
+  'ronflex',
+  'giratina',
+  'arceus',
+  'ho oh',
+  'leviator',
+];
+const POPULAR = [
+  'aquali',
+  'voltali',
+  'pyroli',
+  'phyllali',
+  'givrali',
+  'mimiqui',
+  'lucario',
+  'tyranocif',
+  'alakazam',
+  'celebi',
+  'jirachi',
+  'darkrai',
+  'zekrom',
+  'reshiram',
+  'sulfura',
+  'electhor',
+  'artikodin',
+  'lanssorien',
+  'carchacrok',
+  'carmadura',
+  'carapuce',
+  'salameche',
+  'bulbizarre',
+  'psykokwak',
+  'lokhlass',
+  'latias',
+  'latios',
+  'kyogre',
+  'groudon',
+  'dialga',
+  'palkia',
+  'suicune',
+  'entei',
+  'raikou',
+  'cizayox',
+  'metalosse',
+  'drattak',
+  'feunard',
+  'arcanin',
+  'terapagos',
+  'koraidon',
+  'miraidon',
+  'pechaminus',
+  'zoroark',
+  'trioxhydre',
+  'hypocean',
+  'magicarpe',
+  'metamorph',
+  'osselait',
+  'melofee',
+  'rondoudou',
+  'togepi',
+  'ondine',
+  'erika',
+  'cynthia',
+  'lilie',
+  'mashynn',
+];
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-_]/g, ' ');
 
 export interface ScoreInput {
+  confidence?: number | null;
+  capturedAt?: string;
   name: string;
   category: string | null;
   rarity: string | null;
@@ -112,7 +194,14 @@ export function scoreCard(c: ScoreInput, now = Date.now()): ScoreResult {
   if (overheated) score -= 10;
   if (c.offers <= 2) score -= 6;
   const rounded = Math.round(clamp(score));
-  const signal: Signal = overheated ? 'hot' : rounded >= 74 ? 'strong' : rounded >= 63 ? 'buy' : rounded >= 50 ? 'watch' : 'avoid';
+  const age = now - Date.parse(c.capturedAt ?? '');
+  const missing: string[] = [];
+  if (c.offers < 15) missing.push('moins de 15 offres');
+  if (!(c.confidence != null && c.confidence >= 80)) missing.push('confiance inconnue ou inférieure à 80/100');
+  if (!(age >= 0 && age < 86400000)) missing.push('relevé de moins de 24 h requis');
+  if (c.change30d == null || !Number.isFinite(c.change30d)) missing.push('variation à 30 jours indisponible');
+  if (rounded >= 74 && !overheated && missing.length) warnings.unshift('Achat fort suspendu · ' + missing.join(', '));
+  const signal: Signal = overheated ? 'hot' : rounded >= 74 ? (missing.length ? 'watch' : 'strong') : rounded >= 63 ? 'buy' : rounded >= 50 ? 'watch' : 'avoid';
   return {
     score: rounded,
     signal,

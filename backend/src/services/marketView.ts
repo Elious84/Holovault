@@ -4,7 +4,7 @@
 import type { Card, CardSet, PriceLatest, Segment } from '../db/schema.ts';
 import type { CardsRepo } from '../repos/cardsRepo.ts';
 import type { PricesRepo } from '../repos/pricesRepo.ts';
-import {confidence} from './confidence.ts';
+import { confidence } from './confidence.ts';
 import { scoreCard, type ScoreResult } from './scoring.ts';
 
 export interface CardRow {
@@ -22,7 +22,7 @@ export interface CardRow {
   set: { id: string; name: string; serie: string | null; releaseDate: string | null; symbol: string | null; logo: string | null; total: number | null };
   price: {
     segment: Segment;
-    confidence:ReturnType<typeof confidence>;
+    confidence: ReturnType<typeof confidence>;
     median: number | null;
     min: number | null;
     max: number | null;
@@ -44,10 +44,10 @@ export interface CardRow {
 }
 
 export function toPrice(p: PriceLatest | undefined): CardRow['price'] {
-  if (!p || !p.offers || !(Date.parse(p.captured_at)<=Date.now())) return null;
+  if (!p || !p.offers || !(Date.parse(p.captured_at) <= Date.now())) return null;
   return {
     segment: p.segment,
-    confidence:confidence(p.evidence,p.captured_at),
+    confidence: confidence(p.evidence, p.captured_at),
     median: p.price_median,
     min: p.price_min,
     max: p.price_max,
@@ -80,15 +80,25 @@ export function buildRow(c: Card, s: CardSet | undefined, p: PriceLatest | undef
     types: JSON.parse(c.types_json) as string[],
     image: c.image_base,
     inUniverse: c.in_universe === 1,
-    set: { id: c.set_id, name: s?.name ?? c.set_id, serie: s?.serie_name ?? null, releaseDate: s?.release_date ?? null, symbol: s?.symbol_url ?? null, logo: s?.logo_url ?? null, total },
+    set: {
+      id: c.set_id,
+      name: s?.name ?? c.set_id,
+      serie: s?.serie_name ?? null,
+      releaseDate: s?.release_date ?? null,
+      symbol: s?.symbol_url ?? null,
+      logo: s?.logo_url ?? null,
+      total,
+    },
     price,
-    priceCheckedAt:c.price_checked_at&&Date.parse(c.price_checked_at)<=Date.now()?c.price_checked_at:null,
+    priceCheckedAt: c.price_checked_at && Date.parse(c.price_checked_at) <= Date.now() ? c.price_checked_at : null,
     priceStatus: c.price_status,
     score: scoreCard({
       name: c.name,
       category: c.category,
       rarity: c.rarity,
       releaseDate: s?.release_date ?? null,
+      capturedAt: price?.capturedAt,
+      confidence: price?.confidence?.score,
       median: price?.median ?? null,
       offers: price?.offers ?? 0,
       p25: price?.p25 ?? null,
@@ -105,6 +115,7 @@ export function createMarketView(cards: CardsRepo, prices: PricesRepo, checkEver
   let building: Promise<CardRow[]> | null = null;
   let version = '';
   let checkedAt = 0;
+  let validUntil = 0;
 
   async function build() {
     const [all, sets, latest] = await Promise.all([cards.all(), cards.allSets(), prices.allLatest('raw')]);
@@ -115,22 +126,30 @@ export function createMarketView(cards: CardsRepo, prices: PricesRepo, checkEver
 
   return {
     async rows(): Promise<CardRow[]> {
-      if (rows && Date.now() - checkedAt > checkEveryMs) {
+      if (rows && Date.now() >= validUntil) rows = null;
+      if (rows && Date.now() - checkedAt >= checkEveryMs) {
         checkedAt = Date.now();
         const v = await cards.dataVersion();
         if (v !== version) rows = null;
       }
       if (rows) return rows;
-      building ??= cards.dataVersion().then(async (v) => {
-        const r = await build();
-        version = v;
-        checkedAt = Date.now();
-        return r;
-      }).then((r) => {
-        rows = r;
-        building = null;
-        return r;
-      });
+      building ??= cards
+        .dataVersion()
+        .then(async (v) => {
+          const r = await build();
+          version = v;
+          checkedAt = Date.now();
+          return r;
+        })
+        .then((r) => {
+          validUntil = r.reduce(
+            (expiry, c) => (c.score.signal === 'strong' && c.price ? Math.min(expiry, Date.parse(c.price.capturedAt) + 86400000) : expiry),
+            checkedAt + 60000,
+          );
+          rows = r;
+          building = null;
+          return r;
+        });
       return building;
     },
     invalidate() {

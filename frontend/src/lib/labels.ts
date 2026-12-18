@@ -1,7 +1,7 @@
 import type { Factor, Period, Segment, Signal } from '../api/types';
 
 export const SIGNALS: Record<Signal, { label: string; color: string; hint: string }> = {
-  strong: { label: 'Achat fort', color: 'var(--color-s-strong)', hint: 'Score ≥ 74' },
+  strong: { label: 'Achat fort', color: 'var(--color-s-strong)', hint: 'Score ≥ 74 · 15 offres · confiance ≥ 80 · moins de 24 h · historique 30 j' },
   buy: { label: 'Achat', color: 'var(--color-s-buy)', hint: 'Score ≥ 63' },
   watch: { label: 'À surveiller', color: 'var(--color-s-watch)', hint: 'Score ≥ 50' },
   hot: { label: 'Surchauffe', color: 'var(--color-s-hot)', hint: 'Hausse anormalement rapide' },
