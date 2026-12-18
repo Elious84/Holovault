@@ -20,6 +20,11 @@ test('administration privée et fermée par défaut', async (t) => {
   await app.ctx.catalog.run();
   const card = (await app.ctx.repos.cards.get('sv03.5-199'))!;
   await app.ctx.priceRefresh.refreshCard(card);
+  app.ctx.view.invalidate();
+  const sets = (await call('GET', '/api/market/extensions')).body;
+  assert.equal(sets[0].priced, 1);
+  assert.equal(sets[0].week.change, null);
+  assert.equal(sets[0].median, 100);
   const { key } = (await call('GET', '/api/admin/audit')).body.pending[0];
   assert.equal((await call('POST', '/api/admin/audit', { key, verdict: 'identity' })).status, 204);
   assert.equal((await call('GET', '/api/deals')).body.items.length, 0);
