@@ -205,10 +205,13 @@ export function pricesRepo(db: DB) {
     },
     async alertAudience(cardId: string) {
       const watchers = await db.selectFrom('watchlist').select(['user_id', 'segment']).where('card_id', '=', cardId).execute();
-      const sent = watchers.length
-        ? await db.selectFrom('notifications').select(['user_id', 'event_key']).where('card_id', '=', cardId).where('event_key', 'like', 'deal:%').execute()
-        : [];
-      return { watchers, sent };
+      const radar = await alertsRepo(db).radar(cardId);
+      const card = await db.selectFrom('cards').select(['set_id', 'rarity']).where('id', '=', cardId).executeTakeFirstOrThrow();
+      const sent =
+        watchers.length || radar.rules.length
+          ? await db.selectFrom('notifications').select(['user_id', 'event_key']).where('card_id', '=', cardId).where('event_key', 'like', 'deal:%').execute()
+          : [];
+      return { watchers, sent, radar, card };
     },
     async observationDays(cardId: string, at: string) {
       const end = at.slice(0, 10);

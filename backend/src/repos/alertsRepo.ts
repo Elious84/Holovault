@@ -1,9 +1,29 @@
+import { randomUUID } from 'node:crypto';
 import { freshSince } from '../services/deals.ts';
 import type { DB } from '../db/index.ts';
 import type { NotificationRow } from '../db/schema.ts';
 
 export function alertsRepo(db: DB) {
   return {
+    searches: (user: number) => db.selectFrom('radars').select(['id', 'filters']).where('user_id', '=', user).execute(),
+    save: (user_id: number, filters: string) =>
+      db
+        .insertInto('radars')
+        .values({ id: randomUUID(), user_id, filters, created_at: new Date().toISOString() })
+        .onConflict((o) => o.columns(['user_id', 'filters']).doNothing())
+        .execute(),
+    remove: (user: number, id: string) => db.deleteFrom('radars').where('user_id', '=', user).where('id', '=', id).execute(),
+    async radar(card: string) {
+      const rules = await db
+        .selectFrom('radars')
+        .innerJoin('users', 'users.id', 'radars.user_id')
+        .leftJoin('alert_email', 'alert_email.user_id', 'users.id')
+        .selectAll('radars')
+        .select(['users.email', 'alert_email.email as opted'])
+        .execute();
+      const seen = rules.length ? await db.selectFrom('listings_sample').where('card_id', '=', card).select(['item_id', 'first_seen', 'captured_at']).execute() : [];
+      return { rules, first: new Map(seen.map((x) => [x.item_id, x.first_seen ?? x.captured_at])) };
+    },
     async list(user: number, email: string) {
       const now = new Date();
       const rows = await db

@@ -1,0 +1,1 @@
+CREATE TABLE radars (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, filters TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(user_id,filters));

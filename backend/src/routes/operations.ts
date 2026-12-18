@@ -1,3 +1,4 @@
+import { search } from '../services/radar.ts';
 import { z } from 'zod';
 import { parse } from '../http/errors.ts';
 import { freshSince } from '../services/deals.ts';
@@ -40,6 +41,19 @@ export function operationsRouter(ctx: AppContext) {
     const item = (await queue()).find((i) => i.key === key);
     if (!item) throw new ApiError(409, 'Annonce expirée ou déjà examinée', 'expired');
     await repos.prices.review(item.card, key, verdict);
+    res.sendStatus(204);
+  });
+  r.use('/me/radar', requireAuth);
+  r.get('/me/radar', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store').json(await repos.alerts.searches(req.user!.id));
+  });
+  r.post('/me/radar', async (req, res) => {
+    const filters = parse(search, req.body);
+    await repos.alerts.save(req.user!.id, JSON.stringify(filters));
+    res.sendStatus(204);
+  });
+  r.delete('/me/radar/:id', async (req, res) => {
+    await repos.alerts.remove(req.user!.id, req.params.id);
     res.sendStatus(204);
   });
   return r;

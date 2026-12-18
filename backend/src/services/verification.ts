@@ -1,3 +1,4 @@
+import { matches } from './radar.ts';
 import type { Segment } from '../db/schema.ts';
 import type { EbayClient, ItemDetail } from '../providers/ebay.ts';
 import { parseListings, normalize, languageOf, type CardQuery, type ParsedListing } from '../providers/ebayParse.ts';
@@ -38,9 +39,13 @@ export async function verifyCandidates(
   const deals = detect(found);
   const eligible = deals.filter((d) => d.discount >= DEFAULT_DISCOUNT);
   if (!eligible.length) return { listings: found, deals };
-  const { watchers, sent } = await prices.alertAudience(cardId);
+  const { watchers, sent, radar, card } = await prices.alertAudience(cardId);
   const notified = new Set(sent.map((n) => n.user_id + ':' + n.event_key));
-  const targets = eligible.filter((d) => watchers.some((w) => w.segment === d.segment && !notified.has(w.user_id + ':deal:' + d.item_id)));
+  const targets = eligible.filter(
+    (d) =>
+      radar.rules.some((r) => matches(r, card, d, radar.first.get(d.item_id) ?? now().toISOString()) && !notified.has(r.user_id + ':deal:' + d.item_id)) ||
+      watchers.some((w) => w.segment === d.segment && !notified.has(w.user_id + ':deal:' + d.item_id)),
+  );
   if (!targets.length) return { listings: found, deals };
   const originals = new Map(found.map((l) => [l.itemId, l]));
   const checked = new Map<string, string>();

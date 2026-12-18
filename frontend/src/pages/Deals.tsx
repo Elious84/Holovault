@@ -1,3 +1,4 @@
+import {Radar} from './Radar'
 import { opportunity } from '../lib/opportunity';
 import { ConfidenceDetails } from '../components/cards/ConfidenceDetails';
 import { MarginCalculator } from './MarginCalculator';
@@ -138,6 +139,7 @@ export default function Deals() {
           </div>
         )}
       </Panel>
+      <Radar params={params}/>
       {params.size > 0 && (
         <Button variant="quiet" onClick={() => set({})}>
           Réinitialiser

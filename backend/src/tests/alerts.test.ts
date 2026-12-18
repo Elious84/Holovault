@@ -77,3 +77,33 @@ test('email sur activation, premier relevé inclus puis désactivation', async (
   assert.equal(messages.length, 1);
   assert.equal((await call('GET', '/api/me/alerts')).body.unread, 2);
 });
+
+test('radars privés, sans rétroactivité, contrôle et dédoublonnage', async (t) => {
+  const state: FakeState = { ebayMode: 'ok', ebayCalls: 0, aspectSeen: [], listings: [80, 100, 100, 100, 100, 100].map((n) => ['Dracaufeu ex 199/165 FR NM', n]) };
+  const fake = await startFakes(state);
+  t.after(fake.close);
+  const app = await startApp(fake.base);
+  t.after(app.close);
+  await app.ctx.catalog.run();
+  const card = (await app.ctx.repos.cards.get('sv03.5-199'))!;
+  const a = client(app.base),
+    b = client(app.base),
+    p = '/api/me/radar';
+  for (const [call, name] of [
+    [a, 'Alice'],
+    [b, 'Bobby'],
+  ] as const)
+    await call('POST', '/api/auth/register', { email: name + '@example.fr', displayName: name, password: 'motdepasse-1' });
+  assert.equal((await a('POST', p, { discount: 10 })).status, 400);
+  await a('POST', p, { set: card.set_id, max: 80 });
+  const id = (await a('GET', p)).body[0].id;
+  await b('DELETE', p + '/' + id);
+  assert.deepEqual((await b('GET', p)).body, []);
+  await app.ctx.priceRefresh.refreshCard(card);
+  await b('POST', p, {});
+  await app.ctx.priceRefresh.refreshCard(card);
+  assert.equal((await a('GET', '/api/me/alerts')).body.items.length, 1);
+  assert.equal((await b('GET', '/api/me/alerts')).body.items.length, 0);
+  await a('DELETE', p + '/' + id);
+  assert.deepEqual((await a('GET', p)).body, []);
+});
