@@ -198,9 +198,9 @@ export async function startApp(fakeBase: string, env: Record<string, string> = {
  * Base des tests : SQLite en mémoire, ou PostgreSQL embarqué (PGlite) avec TEST_DB=postgres,
  * pour vérifier que migrations et requêtes fonctionnent aussi sur Supabase.
  */
-export async function openTestDatabase() {
+export async function openTestDatabase(instance?:PGlite) {
   if (process.env.TEST_DB !== 'postgres') return openDatabase({ file: ':memory:' });
-  const pgl = await PGlite.create({ parsers: { 20: Number, 1700: Number } });
+  const pgl = instance??await PGlite.create({ parsers: { 20: Number, 1700: Number } });
   // PGlite n'a qu'une connexion : un verrou sérialise les transactions, comme un pool d'une connexion
   let queue: Promise<void> = Promise.resolve();
   const pool = {
