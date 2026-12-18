@@ -1,7 +1,7 @@
 // Tuile de carte (grilles) et ligne compacte (listes du tableau de bord).
 import { Link } from 'react-router-dom';
 import type { CardRow } from '../../api/types';
-import { eur, priceLabel } from '../../lib/format';
+import { eur, priceLabel,dateTime } from '../../lib/format';
 import { setAsset } from '../../lib/images';
 import { TYPE_ICON, TYPE_COLOR } from '../../lib/labels';
 import { cardImage } from '../../lib/images';
@@ -57,6 +57,7 @@ export function CardTile({ card, rank, index = 0, metric = 'change7d' }: { card:
             {card.name}
           </h3>
           <SetLine card={card} />
+          <small className="block text-muted">Demandé · {dateTime(p?.capturedAt??card.priceCheckedAt)}</small>
           <div className="flex items-center justify-between gap-2">
             <span className="tnum font-mono text-lg font-bold">{p?.median ? eur(p.median) : <span className="text-sm text-dim">{priceLabel(card)}</span>}</span>
             {p?.median ? <Change value={p[metric]} /> : null}
@@ -87,6 +88,7 @@ export function CardLine({ card, value, valueLabel }: { card: CardRow; value?: n
         </span>
       </span>
       <span className="text-right">
+        <small className="block text-muted">{dateTime(card.price?.capturedAt??card.priceCheckedAt)}</small>
         <span className={`tnum block font-mono text-sm ${card.price?.median ? 'font-bold' : 'text-dim'}`}>{priceLabel(card)}</span>
         {valueLabel ? <span className="text-xs text-muted">{valueLabel}</span> : <Change value={value} />}
       </span>

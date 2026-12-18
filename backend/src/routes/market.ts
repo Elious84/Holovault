@@ -1,5 +1,5 @@
 import {outcomes} from '../services/outcomes.ts'
-import {extensions} from '../services/extensions.ts'
+import {extensions,median} from '../services/extensions.ts'
 import { opportunities } from '../services/opportunities.ts';
 import { explainDeals } from '../services/confidence.ts';
 import { DEFAULT_DISCOUNT, freshSince } from '../services/deals.ts';
@@ -93,7 +93,7 @@ export function marketRouter(ctx: AppContext) {
       indicators: {
         totalValue: priced.length ? Math.round(total * 100) / 100 : null,
         averagePrice: priced.length ? Math.round((total / priced.length) * 100) / 100 : null,
-        medianPrice: medians.length ? (medians[Math.floor(medians.length / 2)] as number) : null,
+        medianPrice: median(medians),
         indexValue: series[series.length - 1]?.index_value ?? null,
         change: { '24h': indexChange(series, 1), '7d': indexChange(series, 7), '30d': indexChange(series, 30), '1y': indexChange(series, 365) },
       },

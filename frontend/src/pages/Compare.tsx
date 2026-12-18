@@ -6,7 +6,7 @@ import {CompareTable} from './CompareTable';
 import { Legend, TimeChart } from '../components/charts/TimeChart';
 import { Button, EmptyState, ErrorState, Panel, SectionHeader, Segmented, Skeleton } from '../components/ui/primitives';
 import { cardImage } from '../lib/images';
-import { eur, pct, priceLabel } from '../lib/format';
+import { eur, pct, priceLabel,dateTime } from '../lib/format';
 import { PERIODS } from '../lib/labels';
 
 const COLORS = ['#ffd23f', '#38e1ff', '#ff5e7e', '#2ee59d', '#a77bff'];
@@ -14,7 +14,8 @@ const COLORS = ['#ffd23f', '#38e1ff', '#ff5e7e', '#2ee59d', '#a77bff'];
 export default function Compare() {
   const [params, setParams] = useSearchParams();
   const ids = (params.get('ids') ?? '').split(',').filter(Boolean).slice(0, 5);
-  const period=PERIODS.find(p=>p.id===params.get('period'))?.id??'90d';
+  const periods=[{id:"24h" as const,label:"24 h"},...PERIODS];
+  const period=periods.find(p=>p.id===params.get('period'))?.id??'90d';
   const mode=params.get('mode')==='eur'?'eur':'base100';
   const update=(k:string)=>(v:string)=>{const p=new URLSearchParams(params);p.set(k,v);setParams(p,{replace:true})};
   const [copy,setCopy]=useState('');
@@ -40,7 +41,7 @@ export default function Compare() {
 
   return (
     <div className="animate-rise space-y-5">
-      <SectionHeader icon="⚖️" title="Comparer des cartes" sub="Évolution de la médiane française (non gradée), jusqu'à 5 cartes." />
+      <SectionHeader icon="⚖️" title="Comparer des cartes" sub="Prix demandés FR hors port, non gradées hors quasi neuves. Base 100 au premier point visible. Variation calculée sur la période complète." />
       <Panel>
         <div className="flex flex-wrap items-center gap-2">
           {(cmp.data?.series ?? []).map((s, i) => (
@@ -92,7 +93,7 @@ export default function Compare() {
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <Segmented label="Unité" value={mode} onChange={update('mode')} options={[{ id: 'base100', label: 'Base 100' }, { id: 'eur', label: 'En euros' }]} />
-          <Segmented label="Période" value={period} onChange={update('period')} options={PERIODS} />
+          <Segmented label="Période" value={period} onChange={update('period')} options={periods} />
         </div>
 
         <div className="mt-5">
@@ -105,30 +106,30 @@ export default function Compare() {
           ) : plotted.length ? (
             <>
               <Legend items={plotted.map((s) => ({ label: s.label, color: s.color }))} />
-              <TimeChart ariaLabel="Comparaison de cartes" series={plotted} format={(v) => (mode === 'base100' ? v.toFixed(0) : eur(v, v >= 100 ? 0 : 2))} height={320} />
+              <TimeChart ariaLabel="Comparaison de cartes" series={plotted} format={(v) => (mode === 'base100' ? v.toFixed(2) : eur(v,2))} height={320} />
               <div className="mt-5 -mx-2 overflow-x-auto">
                 <table className="w-full min-w-[480px] text-sm">
                   <thead>
                     <tr className="text-left text-[11px] tracking-wider text-muted uppercase">
                       <th className="px-3 py-2">Carte</th>
-                      <th className="px-3 py-2 text-right">Début de période</th>
-                      <th className="px-3 py-2 text-right">Dernier prix</th>
+                      <th className="px-3 py-2 text-right">Premier point visible</th>
+                      <th className="px-3 py-2 text-right">Dernière cote</th>
                       <th className="px-3 py-2 text-right">Évolution</th>
                     </tr>
                   </thead>
                   <tbody>
                     {cmp.data.series.map((s, i) => {
                       const a = s.points[0]?.v;
-                      const b = s.points[s.points.length - 1]?.v;
+                      const b=s.card.price?.median;
                       return (
                         <tr key={s.card.id} className="border-t border-line">
                           <td className="px-3 py-2.5">
                             <span className="mr-2 inline-block size-2.5 rounded-full" style={{ background: COLORS[i] }} />
-                            {s.card.name}
+                            {s.card.name}<small className="block text-muted">{dateTime(s.card.price?.capturedAt??s.card.priceCheckedAt)}</small>
                           </td>
                           <td className="tnum px-3 py-2.5 text-right font-mono">{eur(a)}</td>
                           <td className="tnum px-3 py-2.5 text-right font-mono">{eur(b)}</td>
-                          <td className="tnum px-3 py-2.5 text-right font-mono">{a && b && s.points.length > 1 ? pct(b / a - 1) : '—'}</td>
+                          <td className="tnum px-3 py-2.5 text-right font-mono">{pct(s.change)}</td>
                         </tr>
                       );
                     })}

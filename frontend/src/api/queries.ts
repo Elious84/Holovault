@@ -64,7 +64,7 @@ export const useCard = (id: string) =>
 export const useHistory = (id: string, segment: Segment, period: Period) =>
   useQuery({
     queryKey: ['history', id, segment, period],
-    queryFn: () => api<{ points: HistoryPoint[] }>(`/api/cards/${encodeURIComponent(id)}/history${qs({ segment, period })}`),
+    queryFn: () => api<{ points: HistoryPoint[];change:number|null }>(`/api/cards/${encodeURIComponent(id)}/history${qs({ segment, period })}`),
     refetchInterval:300000,
   });
 export const useForecast = (id: string, segment: Segment) =>
@@ -73,6 +73,7 @@ export const useCompare = (ids: string[], period: Period) =>
   useQuery({
     queryKey: ['compare', ids, period],
     queryFn: () => api<{ series: CompareSeries[] }>(`/api/compare${qs({ ids: ids.join(','), period })}`),
+    refetchInterval:q=>q.state.data?.series.some(s=>s.refreshing)?2500:300000,
     enabled: ids.length > 0,
   });
 export const useSearch = (q: string) =>

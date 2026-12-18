@@ -90,7 +90,7 @@ export default function Dashboard() {
         <StatTile
           loading={!d}
           label="Valeur du marché suivi"
-          value={eur(d?.indicators.totalValue, 0)}
+          value={eur(d?.indicators.totalValue, 2)}
           sub={<span className="text-muted">somme des médianes FR</span>}
         />
         <StatTile
@@ -162,13 +162,13 @@ export default function Dashboard() {
               format={(v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}
             />
             <div className="mt-4">
-              <Legend items={[{ label: 'Valeur totale du marché suivi (€)', color: '#a77bff' }]} />
+              <Legend items={[{ label: 'Somme des médianes demandées (€)', color: '#a77bff' }]} />
               <TimeChart
                 dailyUTC
                 ariaLabel="Valeur totale du marché suivi"
                 height={160}
                 series={[{ id: 'val', label: 'Valeur', color: '#a77bff', points: valuePts, dots: valuePts.length < 30 }]}
-                format={(v) => eur(v, 0)}
+                format={(v) => eur(v, 2)}
               />
             </div>
             <details className="mt-3 text-sm">

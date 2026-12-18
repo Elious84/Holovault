@@ -42,7 +42,7 @@ export function watchlistRepo(db: DB) {
       const reset = (patch.segment !== undefined && patch.segment !== prev?.segment) || (patch.alert_below !== undefined && patch.alert_below !== prev?.alert_below);
       await db
         .updateTable('watchlist')
-        .set({ ...patch, ...(reset ? { below_active: 0 } : {}) })
+        .set({ ...patch, ...(patch.segment!==undefined && patch.segment!==prev?.segment?{price_at_add:null}:{}), ...(reset ? { below_active: 0 } : {}) })
         .where('user_id', '=', userId)
         .where('card_id', '=', cardId)
         .execute();

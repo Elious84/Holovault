@@ -15,7 +15,7 @@ export function compareSources(cardId: string, sources: PriceSource[]) {
     sources.map(async ({ id, label, read }) => {
       try {
         const quotes = (await read(cardId)).filter(
-          (p) => p.offers > 0 && p.median !== null && p.median > 0 && Number.isFinite(p.median) && Number.isFinite(Date.parse(p.capturedAt)),
+          (p) => p.offers > 0 && p.median !== null && p.median > 0 && Number.isFinite(p.median) && Date.parse(p.capturedAt)<=Date.now(),
         );
         return { id, label, quotes, unavailable: false };
       } catch {

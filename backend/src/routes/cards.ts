@@ -1,4 +1,5 @@
-import {compareSources,ebaySource} from "../services/sources.ts";
+import { periodChange } from '../services/period.ts';
+import { compareSources, ebaySource } from '../services/sources.ts';
 // Cartes : liste filtrée, fiche détaillée, historique, prévision, comparaison, recherche.
 import { Router } from 'express';
 import { z } from 'zod';
@@ -82,7 +83,11 @@ export function cardsRouter(ctx: AppContext) {
     const card = await repos.cards.get(id);
     if (!card) throw notFound('Carte');
     const [set, latest] = await Promise.all([repos.cards.getSet(card.set_id), repos.prices.latestFor(id)]);
-    return buildRow(card, set, latest.find((p) => p.segment === 'raw'));
+    return buildRow(
+      card,
+      set,
+      latest.find((p) => p.segment === 'raw'),
+    );
   }
 
   r.get('/cards', async (req, res) => {
@@ -124,7 +129,7 @@ export function cardsRouter(ctx: AppContext) {
       card: row,
       refreshing,
       segments: Object.fromEntries(SEGMENTS.map((s) => [s, toPrice(latest.find((p) => p.segment === s))])),
-      priceSources: await compareSources(id,[ebaySource(latest)]),
+      priceSources: await compareSources(id, [ebaySource(latest)]),
       listings: sample,
       watch: watch ?? null,
       links: {
@@ -134,20 +139,30 @@ export function cardsRouter(ctx: AppContext) {
       },
       sources: {
         catalog: 'TCGdex (catalogue officiel en français)',
-        prices: row.price ? `eBay.fr — annonces à prix fixe, articles en France, ${row.price.langMethod === 'aspect' ? 'langue « Français » filtrée par eBay' : 'langue française détectée dans le titre'}` : null,
+        prices: row.price
+          ? `eBay.fr — annonces à prix fixe, articles en France, ${row.price.langMethod === 'aspect' ? 'langue « Français » filtrée par eBay' : 'langue française détectée dans le titre'}`
+          : null,
       },
     });
   });
 
-  r.get('/cards/:id/legacy',async(req,res)=>{
-    if(!(await repos.cards.get(req.params.id)))throw notFound('Carte')
-    res.json({points:await repos.prices.history(req.params.id,'raw',null,true)})
-  })
+  r.get('/cards/:id/legacy', async (req, res) => {
+    if (!(await repos.cards.get(req.params.id))) throw notFound('Carte');
+    res.json({ points: await repos.prices.history(req.params.id, 'raw', null, true) });
+  });
   r.get('/cards/:id/history', async (req, res) => {
     const id = parse(z.string().min(1).max(60), req.params.id);
-    const q = parse(z.object({ segment: z.enum(SEGMENTS as [Segment, ...Segment[]]).default('raw'), period: z.enum(Object.keys(PERIOD_DAYS) as [string, ...string[]]).default('90d') }), req.query);
+    const q = parse(
+      z.object({
+        segment: z.enum(SEGMENTS as [Segment, ...Segment[]]).default('raw'),
+        period: z.enum(Object.keys(PERIOD_DAYS) as [string, ...string[]]).default('90d'),
+      }),
+      req.query,
+    );
     if (!(await repos.cards.get(id))) throw notFound('Carte');
-    res.json({ segment: q.segment, period: q.period, points: await repos.prices.history(id, q.segment, periodSince(q.period)) });
+    const [points, latest] = await Promise.all([repos.prices.history(id, q.segment, periodSince(q.period)), repos.prices.latestFor(id)]);
+    const price = toPrice(latest.find((p) => p.segment === q.segment));
+    res.json({ segment: q.segment, period: q.period, points, change: await periodChange(repos.prices, id, price, q.period, points) });
   });
 
   r.get('/cards/:id/forecast', async (req, res) => {
@@ -170,12 +185,20 @@ export function cardsRouter(ctx: AppContext) {
       ids.map(async (id) => {
         const row = await loadRow(id).catch(() => null);
         if (!row) return null;
-        if (!row.priceCheckedAt) void scheduler.requestCard(id).catch(() => false);
-        const pts = dailyObservations(await repos.prices.history(id, 'raw', since)).map((o) => ({ t: new Date(o.t).toISOString(), v: o.v }));
+        const refreshing = await scheduler.requestCard(id).catch(() => false);
+        const [history, latest] = await Promise.all([repos.prices.history(id, 'raw', since), repos.prices.latestFor(id)]);
+        const pts = history.flatMap((p) => (p.median !== null ? [{ t: p.t, v: p.median }] : []));
+        const price = toPrice(latest.find((p) => p.segment === 'raw'));
+        const change = await periodChange(repos.prices, id, price, q.period, history);
         const base = pts[0]?.v;
-        const latest = await repos.prices.latestFor(id);
         const segments = Object.fromEntries(SEGMENTS.map((s) => [s, toPrice(latest.find((p) => p.segment === s))]));
-        return { card: row, segments, points: pts.map((p) => ({ ...p, base100: base ? Math.round((p.v / base) * 10000) / 100 : null })) };
+        return {
+          card: { ...row, price },
+          change,
+          refreshing,
+          segments,
+          points: pts.map((p) => ({ ...p, base100: base ? Math.round((p.v / base) * 10000) / 100 : null })),
+        };
       }),
     );
     res.json({ period: q.period, series: series.filter(Boolean) });

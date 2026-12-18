@@ -46,6 +46,7 @@ export function pricesRepo(db: DB) {
   }
 
   return {
+    referenceMedian,
     /** Enregistre un relevé complet (tous les états) dans une transaction : historique + dernier état + échantillon. */
     async saveRefresh(
       cardId: string,
@@ -58,6 +59,7 @@ export function pricesRepo(db: DB) {
       received = sample.length,
     ) {
       const nowMs = new Date(capturedAt).getTime();
+      if(!Number.isFinite(nowMs)||nowMs>Date.now())throw new Error('Horodatage de relevé invalide');
       const changes = new Map<Segment, Record<string, number | null>>();
       for (const s of stats) {
         const c: Record<string, number | null> = {};
@@ -280,6 +282,7 @@ export function pricesRepo(db: DB) {
         .where('card_id', '=', cardId)
         .where('segment', '=', segment);
       if (segment === 'raw') q = q.where('separated', '=', archive ? 0 : 1);
+      q=q.where('captured_at','<=',new Date().toISOString());
       if (sinceIso) q = q.where('captured_at', '>=', sinceIso);
       const rows = await q.orderBy('captured_at', 'asc').execute();
       return rows.map((r) => ({
@@ -301,7 +304,7 @@ export function pricesRepo(db: DB) {
         JOIN (
           SELECT card_id, substr(captured_at, 1, 10) AS day, max(captured_at) AS last
           FROM price_snapshots
-          WHERE (segment <> 'raw' OR separated = 1) AND segment = ${segment} AND price_median IS NOT NULL AND captured_at >= ${sinceIso}
+          WHERE (segment <> 'raw' OR separated = 1) AND segment = ${segment} AND price_median IS NOT NULL AND captured_at >= ${sinceIso} AND captured_at <= ${new Date().toISOString()}
           GROUP BY card_id, substr(captured_at, 1, 10)
         ) l ON l.card_id = s.card_id AND l.last = s.captured_at
         WHERE (s.segment <> 'raw' OR s.separated = 1) AND s.segment = ${segment} AND s.price_median IS NOT NULL
@@ -334,7 +337,7 @@ export function pricesRepo(db: DB) {
       const r = await db
         .selectFrom('price_snapshots')
         .where((e) => e.or([e('segment', '!=', 'raw'), e('separated', '=', 1)]))
-        .select((eb) => [eb.fn.countAll<number>().as('n'), eb.fn.min('captured_at').as('first'), eb.fn.max('captured_at').as('last')])
+        .where('captured_at','<=',new Date().toISOString()).select((eb) => [eb.fn.countAll<number>().as('n'), eb.fn.min('captured_at').as('first'), eb.fn.max('captured_at').as('last')])
         .executeTakeFirst();
       return { count: Number(r?.n ?? 0), first: (r?.first as string | null) ?? null, last: (r?.last as string | null) ?? null };
     },

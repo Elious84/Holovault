@@ -125,11 +125,11 @@ export default function Collection() {
 
       <div className="mb-6 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <StatTile label="Cartes" value={items.reduce((a, w) => a + w.quantity, 0)} sub={<span className="text-muted">{items.length} référence{items.length > 1 ? 's' : ''}</span>} />
-        <StatTile label="Valeur actuelle" value={valued ? eur(value, 0) : '—'} sub={<span className="text-muted">{valued}/{items.length} cotée{valued > 1 ? 's' : ''}</span>} accent="var(--color-sky)" />
-        <StatTile label="Investi" value={invested ? eur(invested, 0) : '—'} sub={<span className="text-muted">prix d'achat renseignés</span>} accent="var(--color-violet)" />
+        <StatTile label="Valeur aux prix demandés" value={valued ? eur(value, 2) : '—'} sub={<span className="text-muted">{valued}/{items.length} cotée{valued > 1 ? 's' : ''}</span>} accent="var(--color-sky)" />
+        <StatTile label="Investi" value={invested ? eur(invested, 2) : '—'} sub={<span className="text-muted">prix d'achat renseignés</span>} accent="var(--color-violet)" />
         <StatTile
           label="Plus-value"
-          value={invested ? <span className={value - invested >= 0 ? 'text-up' : 'text-down'}>{eur(value - invested, 0)}</span> : '—'}
+          value={invested ? <span className={value - invested >= 0 ? 'text-up' : 'text-down'}>{eur(value - invested, 2)}</span> : '—'}
           sub={invested ? <Change value={value / invested - 1} /> : <span className="text-muted">renseigne tes achats</span>}
           accent={value - invested >= 0 ? 'var(--color-up)' : 'var(--color-down)'}
         />

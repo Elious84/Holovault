@@ -187,6 +187,7 @@ export interface User {
 }
 
 export interface CompareSeries {
+  change:number|null;refreshing:boolean;
   segments: Record<Segment,Price|null>;
   card: CardRow;
   points: { t: string; v: number; base100: number | null }[];

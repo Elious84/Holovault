@@ -113,7 +113,7 @@ export function ForecastSection({ id, segment }: { id: string; segment: Segment 
                   ]}
                   bands={[{ id: 'band', color: '#38e1ff', points: chart.band }]}
                   marker={{ t: chart.last, label: 'Dernier relevé' }}
-                  format={(v) => eur(v, v >= 100 ? 0 : 2)}
+                  format={(v) => eur(v, 2)}
                 />
               </>
             )

@@ -321,3 +321,44 @@ test('ancienne cote isolée des séries actives et des statistiques', async (t) 
   assert.equal((await a.ctx.repos.prices.dailyMedians('raw', '')).length, 0);
   assert.equal((await a.ctx.repos.prices.snapshotStats()).count, 0);
 });
+
+test('même variation à 7 jours sur la fiche, le comparateur et le tableau de bord', async (t) => {
+  const a = await startApp(fakes.base);
+  t.after(a.close);
+  const { catalog, repos, priceRefresh, db } = a.ctx;
+  await catalog.run();
+  const id = 'sv03.5-199',
+    card = (await repos.cards.get(id))!;
+  const get = client(a.base);
+  for (const [days, price] of [
+    [8, 200],
+    [4, 250],
+    [-1, 900],
+  ] as const)
+    await db
+      .insertInto('price_snapshots')
+      .values({
+        separated: 1,
+        card_id: id,
+        segment: 'raw',
+        price_median: price,
+        offers: 4,
+        source: 'ebay_fr',
+        currency: 'EUR',
+        lang_method: 'aspect',
+        captured_at: new Date(Date.now() - days * 864e5).toISOString(),
+      })
+      .execute();
+  await priceRefresh.refreshCard(card);
+  const history = (await get('GET', '/api/cards/' + id + '/history?period=7d')).body;
+  assert.equal(history.points.length, 2);
+  assert.equal(history.change, 310 / 200 - 1);
+  const compare = (await get('GET', '/api/compare?ids=' + id + '&period=7d')).body.series[0];
+  assert.equal(compare.change, history.change);
+  assert.deepEqual(
+    compare.points.map((p: { v: number }) => p.v),
+    [250, 310],
+  );
+  assert.equal((await get('GET', '/api/market/overview?movers=7d')).body.movers.up[0].price.change7d, history.change);
+  assert.equal((await get('GET', '/api/cards/' + id)).body.segments.raw.change7d, history.change);
+});

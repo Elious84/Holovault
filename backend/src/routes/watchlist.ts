@@ -74,7 +74,7 @@ export function watchlistRouter(ctx: AppContext) {
     await ensureCard(id);
     const latest = await repos.prices.latestFor(id);
     const seg = body.segment ?? 'raw';
-    const price = latest.find((p) => p.segment === seg)?.price_median ?? null;
+    const price = toPrice(latest.find((p) => p.segment === seg))?.median ?? null;
     const existing = await repos.watchlist.get(req.user!.id, id);
     const item = existing ? await repos.watchlist.update(req.user!.id, id, toPatch(body)) : await repos.watchlist.add(req.user!.id, id, price, toPatch(body));
     res.status(existing ? 200 : 201).json({ item });

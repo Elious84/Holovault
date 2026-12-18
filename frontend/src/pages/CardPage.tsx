@@ -102,7 +102,7 @@ export default function CardPage() {
 
           <Panel className="mt-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">Prix du marché français par état</h2>
+              <h2 className="text-lg font-bold">Prix demandés en France par état</h2>
               <span className="text-xs text-muted">
                 {d.refreshing ? (
                   <span className="inline-flex items-center gap-1.5 text-volt">
@@ -280,7 +280,7 @@ function SegmentTable({ detail, selected, onSelect }: { detail: CardDetail; sele
                   {SEGMENTS[s].label}
                 </td>
                 <td className="tnum px-3 text-right font-mono font-bold">
-                  {has ? eur(p!.median) : <span className="font-sans text-xs font-normal text-dim">aucune annonce</span>}
+                  {has ? eur(p!.median) : <span className="font-sans text-xs font-normal text-dim">Sans cote FR</span>}
                 </td>
                 <td className="tnum px-3 text-right font-mono">{has ? eur(p!.mean) : ''}</td>
                 <td className="tnum px-3 text-right font-mono">{has ? eur(p!.min) : ''}</td>
@@ -359,11 +359,10 @@ function HistorySection({ id, segment }: { id: string; segment: Segment }) {
             </strong>
             {median.length > 1 ? (
               <p>
-                {dateTime(pts[0]!.t)} → {dateTime(pts.at(-1)!.t)} · {last.v === first.v ? 'Médiane inchangée' : pct(last.v / first.v - 1, 2)} sur les relevés
-                disponibles
+                {dateTime(pts[0]!.t)} → {dateTime(pts.at(-1)!.t)} · {h.data.change==null?'Variation indisponible sur la période':pct(h.data.change)}
               </p>
             ) : (
-              <p>{dateTime(pts[0]!.t)} · Une deuxième cote permettra de mesurer la variation.</p>
+              <p>{dateTime(pts[0]!.t)} · {h.data.change==null?'Variation indisponible sur la période':pct(h.data.change)}</p>
             )}
           </div>
           <Legend

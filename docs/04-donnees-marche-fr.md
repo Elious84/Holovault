@@ -54,3 +54,6 @@ Chaque nouveau fournisseur devra justifier les droits de diffusion, la langue fr
 
 ## Séries séparées
 Depuis la migration 013, une offre ne contribue qu’à un état. Les anciennes médianes non gradées incluaient des quasi neuves. Elles restent consultables via les archives de la fiche et GET /api/cards/:id/legacy. Les variations, l’indice et les projections repartent sur la série séparée. Les anciennes recommandations sont écartées de la mesure des résultats. Les relevés peuvent être temporairement absents. Les prix sont des demandes en euros, hors port. Les doublons vendeur et les prix atypiques de l’échantillon affiché portent un motif d’exclusion.
+
+## Variation d’une carte
+Le dernier prix demandé est comparé à la dernière médiane disponible au plus tard à J − période, pour cette carte et cet état. La fenêtre de recherche remonte au maximum à J − (1,5 × période + 1 jour). La référence peut donc précéder la partie visible du graphique. La base 100 du comparateur reste ancrée sur le premier point visible. Sans référence, la variation reste vide. L’indice global suit le panier de cartes et ne mesure pas une carte individuelle. Aucune vente conclue n’est déduite de ces annonces.

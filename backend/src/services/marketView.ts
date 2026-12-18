@@ -44,7 +44,7 @@ export interface CardRow {
 }
 
 export function toPrice(p: PriceLatest | undefined): CardRow['price'] {
-  if (!p || !p.offers) return null;
+  if (!p || !p.offers || !(Date.parse(p.captured_at)<=Date.now())) return null;
   return {
     segment: p.segment,
     confidence:confidence(p.evidence,p.captured_at),
@@ -82,7 +82,7 @@ export function buildRow(c: Card, s: CardSet | undefined, p: PriceLatest | undef
     inUniverse: c.in_universe === 1,
     set: { id: c.set_id, name: s?.name ?? c.set_id, serie: s?.serie_name ?? null, releaseDate: s?.release_date ?? null, symbol: s?.symbol_url ?? null, logo: s?.logo_url ?? null, total },
     price,
-    priceCheckedAt: c.price_checked_at,
+    priceCheckedAt:c.price_checked_at&&Date.parse(c.price_checked_at)<=Date.now()?c.price_checked_at:null,
     priceStatus: c.price_status,
     score: scoreCard({
       name: c.name,
@@ -100,7 +100,7 @@ export function buildRow(c: Card, s: CardSet | undefined, p: PriceLatest | undef
 }
 
 /** checkEveryMs : la base peut être modifiée par un autre processus (relevé GitHub Actions) ; on vérifie son empreinte. */
-export function createMarketView(cards: CardsRepo, prices: PricesRepo, checkEveryMs = 30_000) {
+export function createMarketView(cards: CardsRepo, prices: PricesRepo, checkEveryMs = 0) {
   let rows: CardRow[] | null = null;
   let building: Promise<CardRow[]> | null = null;
   let version = '';

@@ -31,7 +31,7 @@ function Freshness() {
   const s = status.data;
   const last = s?.data.lastSnapshotAt ?? null;
   const tone = !s ? 'dim' : !s.ebay.configured ? 'warn' : s.providers.some((p) => p.provider === 'ebay_fr' && p.paused_until && p.paused_until > new Date().toISOString()) ? 'warn' : 'ok';
-  const text = !s ? 'Connexion…' : !s.ebay.configured ? 'Prix FR non configurés' : last ? `Prix FR · ${ago(last, now)}` : 'Premier relevé en attente';
+  const text = !s ? 'Connexion…' : !s.ebay.configured ? 'Prix demandés FR non configurés' : last ? `Prix demandés FR · ${ago(last, now)}` : 'Premier relevé en attente';
   return (
     <Link
       to="/sources"
@@ -137,6 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main id="contenu" className="mx-auto w-full max-w-[1480px] flex-1 px-4 pt-7 pb-28 md:px-8 lg:pb-16">
+        <p className="mb-4 text-xs text-muted">Cotes eBay.fr · prix demandés hors port en euros · aucune vente conclue vérifiée · aucun conseil financier</p>
         {children}
       </main>
 

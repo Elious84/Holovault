@@ -2,7 +2,7 @@
 const eurFmt = new Map<number, Intl.NumberFormat>();
 export function eur(v: number | null | undefined, digits?: number): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return '—';
-  const d = digits ?? (Math.abs(v) >= 100 ? 0 : 2);
+  const d = digits ?? 2;
   let f = eurFmt.get(d);
   if (!f) {
     f = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: d, maximumFractionDigits: d });
@@ -29,7 +29,7 @@ export function trend(v: number | null | undefined): 'up' | 'down' | 'flat' | 'n
 export function ago(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return 'jamais';
   const s = (now - Date.parse(iso)) / 1000;
-  if (s < 0) return `dans ${Math.ceil(-s / 60)} min`;
+  if(!Number.isFinite(s)||s< -60)return 'date à vérifier';
   if (s < 60) return "à l'instant";
   if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
   if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
@@ -50,7 +50,5 @@ export function date(iso: string | null | undefined, opts: Intl.DateTimeFormatOp
 /** Cote d'une carte, ou pourquoi elle n'en a pas (jamais de prix inventé). */
 export function priceLabel(c: { price: { median: number | null } | null; priceCheckedAt: string | null; priceStatus: string | null }): string {
   if (c.price?.median) return eur(c.price.median);
-  if (!c.priceCheckedAt) return 'à relever';
-  if (c.priceStatus === 'error') return 'relevé en échec';
-  return 'aucune annonce';
+  return 'Sans cote FR';
 }
