@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import { useQuery } from '@tanstack/react-query';
 import type { HistoryPoint } from '../api/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useCard, useHistory, useMe } from '../api/queries';
 import type { CardDetail, Period, Segment } from '../api/types';
 import { CardImage } from '../components/cards/CardImage';
@@ -23,7 +23,9 @@ export default function CardPage() {
   const { id = '' } = useParams();
   const q = useCard(id);
   const me = useMe();
-  const [segment, setSegment] = useState<Segment>('raw');
+  const [params, setParams] = useSearchParams();
+  const segment = (Object.keys(SEGMENTS).find((k) => k === params.get('segment')) as Segment | undefined) ?? 'raw';
+  const setSegment = (s: Segment) => setParams({ segment: s }, { replace: true });
   const qc = useQueryClient();
   const checkedAt = q.data?.card.priceCheckedAt;
   // Premier relevé arrivé : historique et prévision sont rechargés
@@ -45,7 +47,7 @@ export default function CardPage() {
     );
 
   const d = q.data;
-  const c = d.card;
+  const c = { ...d.card, score: d.scores?.[segment] ?? d.card.score };
   const seg = d.segments[segment];
   const sym = setAsset(c.set.symbol);
 
@@ -69,7 +71,7 @@ export default function CardPage() {
           </div>
           <WatchButton cardId={c.id} />
           {me.data?.user && d.watch && <PortfolioEditor watch={d.watch} segments={d.segments} />}
-          <Link to={`/comparer?ids=${encodeURIComponent(c.id)}`} className="text-center text-sm font-bold text-volt hover:underline">
+          <Link to={`/comparer?ids=${encodeURIComponent(c.id)}&segment=${segment}`} className="text-center text-sm font-bold text-volt hover:underline">
             Comparer avec d'autres cartes →
           </Link>
         </aside>
@@ -359,10 +361,12 @@ function HistorySection({ id, segment }: { id: string; segment: Segment }) {
             </strong>
             {median.length > 1 ? (
               <p>
-                {dateTime(pts[0]!.t)} → {dateTime(pts.at(-1)!.t)} · {h.data.change==null?'Variation indisponible sur la période':pct(h.data.change)}
+                {dateTime(pts[0]!.t)} → {dateTime(pts.at(-1)!.t)} · {h.data.change == null ? 'Variation indisponible sur la période' : pct(h.data.change)}
               </p>
             ) : (
-              <p>{dateTime(pts[0]!.t)} · {h.data.change==null?'Variation indisponible sur la période':pct(h.data.change)}</p>
+              <p>
+                {dateTime(pts[0]!.t)} · {h.data.change == null ? 'Variation indisponible sur la période' : pct(h.data.change)}
+              </p>
             )}
           </div>
           <Legend

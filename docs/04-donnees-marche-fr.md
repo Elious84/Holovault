@@ -57,3 +57,6 @@ Depuis la migration 013, une offre ne contribue qu’à un état. Les anciennes 
 
 ## Variation d’une carte
 Le dernier prix demandé est comparé à la dernière médiane disponible au plus tard à J − période, pour cette carte et cet état. La fenêtre de recherche remonte au maximum à J − (1,5 × période + 1 jour). La référence peut donc précéder la partie visible du graphique. La base 100 du comparateur reste ancrée sur le premier point visible. Sans référence, la variation reste vide. L’indice global suit le panier de cartes et ne mesure pas une carte individuelle. Aucune vente conclue n’est déduite de ces annonces.
+
+## Explorer
+Le filtre d’état change ensemble les offres, la médiane, le score, les variations et la confiance. Une confiance inconnue ne satisfait aucun seuil numérique. Les raretés « Magnifique » et « Magnifique rare » sont regroupées. La sélection de cinq cartes maximum se partage avec son état. Le mode tableau n’affiche pas les visuels. Les images de la grille après les premières cartes et les vignettes des annonces sont chargées à la demande.

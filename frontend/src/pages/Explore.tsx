@@ -1,14 +1,14 @@
 // Explorer : recherche avancée et filtres (conservés dans l'URL, partageables).
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { updateFilter, validateBudget } from '../lib/filters';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useExplorer, useMeta, type CardFilters } from '../api/queries';
-import type { Signal } from '../api/types';
+import type { Signal, Segment, CardRow } from '../api/types';
 import { CardTile } from '../components/cards/CardTile';
 import { Button, EmptyState, ErrorState, SectionHeader, Skeleton, Spinner } from '../components/ui/primitives';
 import { cx } from '../components/ui/cx';
-import { num } from '../lib/format';
-import { SIGNALS, TYPE_ICON } from '../lib/labels';
+import { num, eur, pct, dateTime } from '../lib/format';
+import { SEGMENTS, SIGNALS, TYPE_ICON } from '../lib/labels';
 
 const PAGE = 48;
 const SORTS = [
@@ -31,9 +31,22 @@ const selectCls =
 export default function Explore() {
   const [params, setParams] = useSearchParams();
   const meta = useMeta();
+  const [setText, findSet] = useState('');
+  const selected = (params.get('compare') ?? '').split(',').filter(Boolean).slice(0, 5);
+  const table = params.get('view') === 'table';
+  const segment = (Object.keys(SEGMENTS).find((k) => k === params.get('segment')) as Segment | undefined) ?? 'raw';
+  const fold = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const extensions = meta.data?.sets.filter((s) => s.id === params.get('set') || fold(s.name + ' ' + s.id).includes(fold(setText.trim())));
+
   const error = validateBudget(params);
   const filters: CardFilters = useMemo(
     () => ({
+      segment,
+      confidence: params.has('confidence') ? Number(params.get('confidence')) : undefined,
       q: params.get('q') ?? undefined,
       rarity: params.get('rarity') ?? undefined,
       set: params.get('set') ?? undefined,
@@ -45,7 +58,7 @@ export default function Explore() {
       sort: params.get('sort') ?? 'score',
       limit: PAGE,
     }),
-    [params],
+    [params, segment],
   );
   const cards = useExplorer(filters, !error);
   const set = (key: string, value: string | null) => setParams((current) => updateFilter(current, key, value), { replace: true });
@@ -58,15 +71,45 @@ export default function Explore() {
     else next.add(s);
     set('signal', [...next].join(',') || null);
   };
-  const activeCount = ['q', 'rarity', 'set', 'type', 'signal', 'min', 'max', 'priced'].filter((k) => params.get(k)).length;
+  function compare(c: CardRow) {
+    const included = selected.includes(c.id);
+    return (
+      <button
+        type="button"
+        className="rounded-xl border border-line px-3 py-2 text-sm font-bold text-volt disabled:opacity-50 hover:underline"
+        disabled={!included && selected.length >= 5}
+        aria-label={(included ? 'Retirer ' : 'Comparer ') + c.name + ' ' + c.number}
+        aria-pressed={included}
+        onClick={() => set('compare', (included ? selected.filter((id) => id !== c.id) : [...selected, c.id]).join(','))}
+      >
+        {included ? '✓ Sélectionnée' : '+ Comparer'}
+      </button>
+    );
+  }
+  const activeCount = ['segment', 'confidence', 'q', 'rarity', 'set', 'type', 'signal', 'min', 'max', 'priced'].filter((k) => params.get(k)).length;
 
   return (
     <div className="animate-rise">
-      <SectionHeader icon="🧭" title="Explorer le marché" sub="Toutes les cartes françaises suivies, avec leur cote eBay.fr et leur score." />
+      <SectionHeader icon="🧭" title="Explorer le marché" sub="Les prix, la confiance et les scores suivent l’état choisi. Coche « Seulement les cartes cotées » pour masquer les cartes sans offre exploitable." />
 
       <div className="panel z-20 mb-5 md:sticky md:top-[70px] grid gap-3 bg-[rgb(15_20_55/0.88)] p-3 backdrop-blur-xl">
-        <div className="grid grid-cols-2 gap-2.5 md:flex md:flex-wrap">
-          <label className="col-span-2 flex h-11 min-w-0 flex-1 md:min-w-[220px] items-center gap-2 rounded-xl border border-line bg-white/5 px-3 focus-within:border-volt">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 md:flex md:flex-wrap">
+          <select className={selectCls} value={segment} onChange={(e) => set('segment', e.target.value)} aria-label="État et grade">
+            {Object.entries(SEGMENTS).map(([k, s]) => (
+              <option key={k} value={k}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Fiabilité de la cote" className={selectCls} value={params.get('confidence') ?? ''} onChange={(e) => set('confidence', e.target.value)}>
+            <option value="">Toutes fiabilités</option>
+            {[0, 50, 70, 80, 90].map((n) => (
+              <option key={n} value={n}>
+                {n ? 'Confiance ≥ ' + n + '/100' : 'Confiance connue'}
+              </option>
+            ))}
+          </select>
+          <label className="sm:col-span-2 flex h-11 min-w-0 flex-1 md:min-w-[220px] items-center gap-2 rounded-xl border border-line bg-white/5 px-3 focus-within:border-volt">
             <span aria-hidden>🔍</span>
             <input
               value={params.get('q') ?? ''}
@@ -83,19 +126,30 @@ export default function Explore() {
               <option key={r}>{r}</option>
             ))}
           </select>
-          <select
-            aria-label="Extension"
-            className={cx(selectCls, 'md:max-w-[230px]')}
-            value={params.get('set') ?? ''}
-            onChange={(e) => set('set', e.target.value || null)}
-          >
-            <option value="">Toutes les extensions</option>
-            {meta.data?.sets.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.cards})
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-col gap-1 min-w-0 sm:col-span-2 md:flex-row">
+            <input
+              className={cx(selectCls, 'md:max-w-52')}
+              aria-label="Rechercher une extension"
+              placeholder="Chercher une extension"
+              type="search"
+              value={setText}
+              onChange={(e) => findSet(e.target.value)}
+            />
+            <select
+              aria-label="Extension"
+              className={cx(selectCls, 'md:max-w-[230px]')}
+              value={params.get('set') ?? ''}
+              onChange={(e) => set('set', e.target.value || null)}
+            >
+              <option value="">Toutes les extensions</option>
+              {extensions?.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.cards})
+                </option>
+              ))}
+            </select>
+            {extensions?.length === 0 && <span role="status">Aucune extension trouvée</span>}
+          </div>
           <select aria-label="Type" className={selectCls} value={params.get('type') ?? ''} onChange={(e) => set('type', e.target.value || null)}>
             <option value="">Tous types</option>
             {meta.data?.types.map((t) => (
@@ -171,7 +225,11 @@ export default function Explore() {
               variant="quiet"
               className="ml-auto"
               onClick={() => {
-                setParams(new URLSearchParams(), { replace: true });
+                findSet('');
+                const clear = new URLSearchParams();
+                if (table) clear.set('view', 'table');
+                if (selected.length) clear.set('compare', selected.join(','));
+                setParams(clear, { replace: true });
               }}
             >
               Effacer les filtres ({activeCount})
@@ -180,6 +238,27 @@ export default function Explore() {
         </div>
       </div>
 
+      <div className="flex items-center gap-3 flex-wrap mb-4">
+        <Button aria-pressed={!table} onClick={() => set('view', null)}>
+          Grille
+        </Button>
+        <Button aria-pressed={table} onClick={() => set('view', 'table')}>
+          Tableau
+        </Button>
+        {selected.length > 0 && (
+          <>
+            <Link
+              className="rounded-xl bg-volt px-4 py-2 text-black font-bold"
+              to={'/comparer?ids=' + selected.map(encodeURIComponent).join(',') + '&segment=' + segment}
+            >
+              Comparer la sélection ({selected.length}/5)
+            </Link>
+            <Button variant="quiet" onClick={() => set('compare', null)}>
+              Vider la sélection
+            </Button>
+          </>
+        )}
+      </div>
       {meta.isError && <ErrorState error={meta.error} retry={() => meta.refetch()} />}
       {error ? (
         <p role="alert" className="text-ember">
@@ -205,10 +284,51 @@ export default function Explore() {
             <EmptyState title="Aucune carte ne correspond">
               Élargis les filtres, ou utilise la recherche globale (touche /) pour trouver n'importe quelle carte en français.
             </EmptyState>
+          ) : table ? (
+            <div className="panel overflow-auto" role="region" tabIndex={0} aria-label="Tableau des cartes">
+              <table className="w-full text-sm text-left tnum">
+                <caption className="p-3 text-left text-muted">Prix demandés · {SEGMENTS[segment].label}</caption>
+                <thead>
+                  <tr>
+                    {['Carte', 'Rareté', 'Médiane', 'Offres', '7 j', '30 j', 'Confiance', 'Signal', 'Dernier relevé', 'Comparaison'].map((title) => (
+                      <th className="p-3" key={title}>
+                        {title}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {cards.data.items.map((c) => (
+                    <tr className="border-t border-line [&>td]:p-3" key={c.id}>
+                      <td className="min-w-48">
+                        <Link className="font-bold underline" to={'/carte/' + encodeURIComponent(c.id) + '?segment=' + segment}>
+                          {c.name}
+                        </Link>
+                        <p>
+                          {c.set.name} · {c.number}
+                        </p>
+                      </td>
+                      <td>{c.rarity ?? '—'}</td>
+                      <td className="whitespace-nowrap">{c.price?.median ? eur(c.price.median) : 'Sans cote FR'}</td>
+                      <td>{c.price?.offers ?? '—'}</td>
+                      <td>{pct(c.price?.change7d)}</td>
+                      <td>{pct(c.price?.change30d)}</td>
+                      <td>{c.price?.confidence ? c.price.confidence.score + '/100' : '—'}</td>
+                      <td>{SIGNALS[c.score.signal].label}</td>
+                      <td>{dateTime(c.price?.capturedAt ?? c.priceCheckedAt)}</td>
+                      <td>{compare(c)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4 md:grid-cols-[repeat(auto-fill,minmax(205px,1fr))] md:gap-5">
               {cards.data.items.map((c, i) => (
-                <CardTile key={c.id} card={c} index={i % PAGE} metric={filters.sort?.startsWith('change30d') ? 'change30d' : 'change7d'} />
+                <div key={c.id} className="grid gap-2 grid-rows-[1fr_auto] min-w-0">
+                  <CardTile segment={segment} card={c} index={i} metric={filters.sort?.startsWith('change30d') ? 'change30d' : 'change7d'} />
+                  {compare(c)}
+                </div>
               ))}
             </div>
           )}

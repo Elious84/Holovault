@@ -1,4 +1,4 @@
-import {ConfidenceDetails} from '../components/cards/ConfidenceDetails';
+import { ConfidenceDetails } from '../components/cards/ConfidenceDetails';
 import { useSearchParams } from 'react-router-dom';
 import type { CompareSeries, Segment } from '../api/types';
 import { eur, pct, dateTime } from '../lib/format';
@@ -9,7 +9,7 @@ import { Button, Panel } from '../components/ui/primitives';
 
 const metrics = ['median', 'min', 'max', 'offers', 'change7d', 'change30d', 'score'] as const;
 const headers = ['Carte', 'Médiane', 'Min.', 'Max.', 'Offres', '7 j', '30 j', 'Score', 'Signal'];
-const states: Segment[] = ['raw', 'raw_nm', 'graded_9', 'graded_10'];
+const states: Segment[] = ['raw', 'raw_nm', 'graded_9', 'graded_10','graded_other'];
 function values({ card: c }: CompareSeries) {
   const p = c.price;
   return [c.name, ...metrics.map((k) => (k === 'score' ? c.score.score : (p?.[k] ?? null))), SIGNALS[c.score.signal].label];
@@ -51,8 +51,8 @@ export function CompareTable({ series }: { series: CompareSeries[] }) {
         'Offres',
         '7 j %',
         '30 j %',
-        'Score non gradé',
-        'Signal non gradé',
+        'Score de la sélection',
+        'Signal de la sélection',
         'Référence',
         'Écart EUR',
         'Écart %',
@@ -75,8 +75,8 @@ export function CompareTable({ series }: { series: CompareSeries[] }) {
             p?.offers,
             p?.change7d == null ? null : p.change7d * 100,
             p?.change30d == null ? null : p.change30d * 100,
-            s.card.score.score,
-            SIGNALS[s.card.score.signal].label,
+            k === s.card.price?.segment ? s.card.score.score : null,
+            k === s.card.price?.segment ? SIGNALS[s.card.score.signal].label : '',
             SEGMENTS[base].label,
             diff?.gross,
             diff ? diff.ratio * 100 : null,
@@ -131,7 +131,11 @@ export function CompareTable({ series }: { series: CompareSeries[] }) {
                         {i === 0 && (
                           <div className="text-xs text-muted">
                             {s.card.set.name} · {s.card.number}
-                            {s.card.score.score!==null&&<p className="max-w-52 whitespace-normal">{s.card.score.warnings[0]??s.card.score.reasons[0]??('Liquidité '+s.card.score.factors?.liquidity+'/100')}</p>}
+                            {s.card.score.score !== null && (
+                              <p className="max-w-52 whitespace-normal">
+                                {s.card.score.warnings[0] ?? s.card.score.reasons[0] ?? 'Liquidité ' + s.card.score.factors?.liquidity + '/100'}
+                              </p>
+                            )}
                           </div>
                         )}
                       </td>
@@ -181,7 +185,8 @@ export function CompareTable({ series }: { series: CompareSeries[] }) {
                       'Sans cote FR'
                     ) : (
                       <>
-                        <strong className="text-lg">{eur(price.median, 2)}</strong><ConfidenceDetails value={price.confidence}/>
+                        <strong className="text-lg">{eur(price.median, 2)}</strong>
+                        <ConfidenceDetails value={price.confidence} />
                         <div className="text-xs text-muted">
                           {dateTime(price.capturedAt)} · {price.offers} offres
                         </div>

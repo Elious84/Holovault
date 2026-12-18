@@ -1,4 +1,4 @@
-import {rarityName} from '../services/rarity.ts'
+import { rarityName } from '../services/rarity.ts';
 import { fingerprint } from '../services/review.ts';
 import { freshSince } from '../services/deals.ts';
 import { alertsRepo } from './alertsRepo.ts';
@@ -60,7 +60,7 @@ export function pricesRepo(db: DB) {
       received = sample.length,
     ) {
       const nowMs = new Date(capturedAt).getTime();
-      if(!Number.isFinite(nowMs)||nowMs>Date.now())throw new Error('Horodatage de relevé invalide');
+      if (!Number.isFinite(nowMs) || nowMs > Date.now()) throw new Error('Horodatage de relevé invalide');
       const changes = new Map<Segment, Record<string, number | null>>();
       for (const s of stats) {
         const c: Record<string, number | null> = {};
@@ -204,7 +204,7 @@ export function pricesRepo(db: DB) {
         .innerJoin('sets', 'sets.id', 'cards.set_id')
         .selectAll('deals')
         .where('deals.separated', '=', 1)
-        .select(['cards.name', 'sets.name as extension', 'cards.rarity'])
+        .select(['cards.name', 'cards.image_base as image', 'sets.name as extension', 'cards.rarity'])
         .where('discount', '>=', q.discount)
         .where('captured_at', '>', since)
         .where('captured_at', '<=', now)
@@ -218,7 +218,9 @@ export function pricesRepo(db: DB) {
         .orderBy(q.sort === 'recent' ? 'captured_at' : q.sort, q.sort === 'price' ? 'asc' : 'desc')
         .orderBy('item_id')
         .execute();
-      return rows.map(d=>({...d,rarity:rarityName(d.rarity)})).filter((d) => (!q.rarity||q.rarity===d.rarity)&&!blocked.has(fingerprint(d.card_id, d.item_id, d.title)));
+      return rows
+        .map((d) => ({ ...d, rarity: rarityName(d.rarity) }))
+        .filter((d) => (!q.rarity || q.rarity === d.rarity) && !blocked.has(fingerprint(d.card_id, d.item_id, d.title)));
     },
     async alertAudience(cardId: string) {
       const watchers = await db.selectFrom('watchlist').select(['user_id', 'segment']).where('card_id', '=', cardId).execute();
@@ -283,7 +285,7 @@ export function pricesRepo(db: DB) {
         .where('card_id', '=', cardId)
         .where('segment', '=', segment);
       if (segment === 'raw') q = q.where('separated', '=', archive ? 0 : 1);
-      q=q.where('captured_at','<=',new Date().toISOString());
+      q = q.where('captured_at', '<=', new Date().toISOString());
       if (sinceIso) q = q.where('captured_at', '>=', sinceIso);
       const rows = await q.orderBy('captured_at', 'asc').execute();
       return rows.map((r) => ({
@@ -338,7 +340,8 @@ export function pricesRepo(db: DB) {
       const r = await db
         .selectFrom('price_snapshots')
         .where((e) => e.or([e('segment', '!=', 'raw'), e('separated', '=', 1)]))
-        .where('captured_at','<=',new Date().toISOString()).select((eb) => [eb.fn.countAll<number>().as('n'), eb.fn.min('captured_at').as('first'), eb.fn.max('captured_at').as('last')])
+        .where('captured_at', '<=', new Date().toISOString())
+        .select((eb) => [eb.fn.countAll<number>().as('n'), eb.fn.min('captured_at').as('first'), eb.fn.max('captured_at').as('last')])
         .executeTakeFirst();
       return { count: Number(r?.n ?? 0), first: (r?.first as string | null) ?? null, last: (r?.last as string | null) ?? null };
     },

@@ -373,3 +373,19 @@ test('filtres de prix et signaux incompatibles', async () => {
   assert.equal(rarityName('  MAGNIFIQUE  rare '), 'Magnifique');
   assert.equal(rarityName('illustration speciale rare'), 'Illustration spéciale rare');
 });
+
+test('état, confiance et comparaison emploient la même cote', async (t) => {
+  const a = await startApp(fakes.base);
+  t.after(a.close);
+  await a.ctx.catalog.run();
+  const id = 'sv03.5-199';
+  await a.ctx.priceRefresh.refreshCard((await a.ctx.repos.cards.get(id))!);
+  const get = client(a.base);
+  const rows = (await get('GET', '/api/cards?segment=graded_10&confidence=1')).body;
+  assert.equal(rows.total, 1);
+  assert.equal(rows.items[0].price.median, 900);
+  assert.equal((await get('GET', '/api/compare?ids=' + id + '&segment=graded_10')).body.series[0].points[0].v, 900);
+  assert.equal((await get('GET', '/api/cards?segment=raw_nm&max=319')).body.total, 0);
+  assert.equal((await get('GET', '/api/cards?confidence=101')).status, 400);
+  assert.equal((await get('GET', '/api/cards?confidence=80&signal=unpriced')).status, 400);
+});

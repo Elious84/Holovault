@@ -15,14 +15,17 @@ interface Props {
   eager?: boolean;
 }
 
-export function CardImage({ image, name, types = [], size = 'low', tilt = 14, className, eager }: Props) {
+export function CardImage(props: Props) {
+  return <Artwork key={props.image + '-' + props.size} {...props} />;
+}
+function Artwork({ image, name, types = [], size = 'low', tilt = 14, className, eager }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   const src = cardImage(image, size);
 
   const move = (e: PointerEvent) => {
     const el = ref.current;
-    if (!el || e.pointerType === 'touch') return;
+    if (!el || !tilt || e.pointerType === 'touch') return;
     const r = el.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     const y = (e.clientY - r.top) / r.height;
@@ -43,7 +46,13 @@ export function CardImage({ image, name, types = [], size = 'low', tilt = 14, cl
   };
 
   return (
-    <div ref={ref} className={cx('holo', className)} style={{ ['--glow' as string]: TYPE_COLOR[types[0] ?? ''] ?? '#ffd23f' }} onPointerMove={move} onPointerLeave={leave}>
+    <div
+      ref={ref}
+      className={cx('holo', className)}
+      style={{ ['--glow' as string]: TYPE_COLOR[types[0] ?? ''] ?? '#ffd23f' }}
+      onPointerMove={move}
+      onPointerLeave={leave}
+    >
       <div className="holo-inner">
         {src && state !== 'error' ? (
           <>
@@ -52,6 +61,9 @@ export function CardImage({ image, name, types = [], size = 'low', tilt = 14, cl
               src={src}
               alt={`Carte ${name}`}
               loading={eager ? 'eager' : 'lazy'}
+              width={630}
+              height={880}
+              fetchPriority={eager ? 'high' : 'auto'}
               decoding="async"
               onLoad={() => setState('ok')}
               onError={() => setState('error')}
@@ -62,7 +74,7 @@ export function CardImage({ image, name, types = [], size = 'low', tilt = 14, cl
           <div className="grid size-full place-items-center p-4 text-center">
             <div>
               <div className="pokeball mx-auto size-10 opacity-40" />
-              <p className="mt-3 text-[13px] font-bold">{name}</p>
+              <p className="mt-3 break-words text-[13px] font-bold">{name}</p>
               <p className="mt-1 text-[11px] text-muted">{state === 'error' ? 'Image momentanément indisponible' : 'Visuel français non publié'}</p>
             </div>
           </div>

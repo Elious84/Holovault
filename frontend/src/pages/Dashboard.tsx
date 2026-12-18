@@ -69,7 +69,7 @@ export default function Dashboard() {
         </p>
         {d && (
           <p className="mt-4 text-sm text-dim">
-            {num(d.coverage.priced)} cartes cotées sur {num(d.coverage.catalog)} suivies · historique depuis {d.historySince ? dateTime(d.historySince) : '—'}
+            {num(d.coverage.priced)} cartes cotées hors quasi neuves sur {num(d.coverage.catalog)} suivies · historique depuis {d.historySince ? dateTime(d.historySince) : '—'}
           </p>
         )}
       </section>
@@ -259,7 +259,7 @@ export default function Dashboard() {
                 const max = Math.max(...d.byRarity.map((r) => r.averagePrice));
                 return d.byRarity.map((r, i) => (
                   <div key={r.rarity} className="grid grid-cols-[minmax(0,170px)_1fr_80px] items-center gap-3 text-sm sm:grid-cols-[minmax(0,200px)_1fr_90px_70px]">
-                    <span className="truncate">
+                    <span className="break-words">
                       {r.rarity} <small className="text-muted">({r.cards})</small>
                     </span>
                     <span className="h-2.5 overflow-hidden rounded-full bg-white/5">

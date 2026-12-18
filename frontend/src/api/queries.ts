@@ -27,6 +27,8 @@ export const MARKET_KEYS = [
 ] as const;
 
 export interface CardFilters {
+  segment?: Segment;
+  confidence?: number;
   q?: string;
   rarity?: string;
   set?: string;
@@ -87,10 +89,10 @@ export const useForecast = (id: string, segment: Segment) =>
     refetchInterval: 300000,
     queryFn: () => api<Forecast>(`/api/cards/${encodeURIComponent(id)}/forecast${qs({ segment })}`),
   });
-export const useCompare = (ids: string[], period: Period) =>
+export const useCompare = (ids: string[], period: Period, segment: Segment = 'raw') =>
   useQuery({
-    queryKey: ['compare', ids, period],
-    queryFn: () => api<{ series: CompareSeries[] }>(`/api/compare${qs({ ids: ids.join(','), period })}`),
+    queryKey: ['compare', ids, period, segment],
+    queryFn: () => api<{ series: CompareSeries[] }>(`/api/compare${qs({ ids: ids.join(','), period, segment })}`),
     refetchInterval: (q) => (q.state.data?.series.some((s) => s.refreshing) ? 2500 : 300000),
     enabled: ids.length > 0,
   });
@@ -185,6 +187,7 @@ export function useWatchMutations() {
 }
 
 export interface Deal {
+  image: string | null;
   verified_at: string | null;
   shipping: number | null;
   delivery_zip: string | null;

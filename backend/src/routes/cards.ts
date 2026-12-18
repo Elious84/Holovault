@@ -9,7 +9,7 @@ import { SEGMENTS, type Segment } from '../db/schema.ts';
 import { ApiError, notFound, parse } from '../http/errors.ts';
 import { normalize } from '../providers/ebayParse.ts';
 import { dailyObservations, forecast, marketDriftFromIndex } from '../services/forecast.ts';
-import { buildRow, toPrice, type CardRow } from '../services/marketView.ts';
+import { buildRow, withPrice, toPrice, type CardRow } from '../services/marketView.ts';
 import { WEIGHTS } from '../services/scoring.ts';
 import { requireAuth } from '../auth/sessions.ts';
 
@@ -32,6 +32,8 @@ const listQuery = z
     set: z.string().max(40).optional(),
     type: z.string().max(30).optional(),
     signal: z.string().max(60).optional(),
+    segment: z.enum(SEGMENTS).default('raw'),
+    confidence: z.coerce.number().int().min(0).max(100).optional(),
     min: budget.optional(),
     max: budget.optional(),
     priced: z.enum(['0', '1']).optional(),
@@ -46,7 +48,7 @@ const listQuery = z
     const empty = signals.includes('unpriced') || q.priced === '0';
     return (
       signals.every((s) => ['unpriced', 'watch', 'buy', 'strong', 'avoid', 'hot'].includes(s)) &&
-      !(empty && (q.priced === '1' || q.min !== undefined || q.max !== undefined || signals.some((s) => s !== 'unpriced')))
+      !(empty && (q.priced === '1' || q.min !== undefined || q.max !== undefined || q.confidence !== undefined || signals.some((s) => s !== 'unpriced')))
     );
   }, 'Filtres incompatibles');
 
@@ -69,6 +71,7 @@ export function filterRows(rows: CardRow[], q: z.infer<typeof listQuery>) {
     const s = new Set(q.signal.split(','));
     list = list.filter((r) => s.has(r.score.signal));
   }
+  if (q.confidence !== undefined) list = list.filter((r) => (r.price?.confidence?.score ?? -1) >= q.confidence!);
   if (q.priced === '0') list = list.filter((r) => !r.price?.median);
   if (q.priced === '1') list = list.filter((r) => r.price?.median && r.price.offers > 0);
   if (q.min !== undefined) list = list.filter((r) => (r.price?.median ?? -1) >= (q.min as number));
@@ -109,7 +112,12 @@ export function cardsRouter(ctx: AppContext) {
 
   r.get('/cards', async (req, res) => {
     const q = parse(listQuery, req.query);
-    const list = filterRows(await view.rows(), q);
+    let rows = await view.rows();
+    if (q.segment !== 'raw') {
+      const byId = new Map((await repos.prices.allLatest(q.segment)).map((p) => [p.card_id, p]));
+      rows = rows.map((c) => withPrice(c, toPrice(byId.get(c.id))));
+    }
+    const list = filterRows(rows, q);
     res.json({ total: list.length, items: list.slice(q.offset, q.offset + q.limit) });
   });
 
@@ -145,6 +153,7 @@ export function cardsRouter(ctx: AppContext) {
     res.json({
       card: row,
       refreshing,
+      scores: Object.fromEntries(SEGMENTS.map((s) => [s, withPrice(row, toPrice(latest.find((p) => p.segment === s))).score])),
       segments: Object.fromEntries(SEGMENTS.map((s) => [s, toPrice(latest.find((p) => p.segment === s))])),
       priceSources: await compareSources(id, [ebaySource(latest)]),
       listings: sample,
@@ -194,7 +203,14 @@ export function cardsRouter(ctx: AppContext) {
   });
 
   r.get('/compare', async (req, res) => {
-    const q = parse(z.object({ ids: z.string().min(1).max(400), period: z.enum(Object.keys(PERIOD_DAYS) as [string, ...string[]]).default('90d') }), req.query);
+    const q = parse(
+      z.object({
+        ids: z.string().min(1).max(400),
+        segment: z.enum(SEGMENTS).default('raw'),
+        period: z.enum(Object.keys(PERIOD_DAYS) as [string, ...string[]]).default('90d'),
+      }),
+      req.query,
+    );
     const ids = [...new Set(q.ids.split(','))].slice(0, 5);
     if (ids.length < 1) throw new ApiError(400, 'Aucune carte à comparer', 'validation');
     const since = periodSince(q.period);
@@ -203,14 +219,14 @@ export function cardsRouter(ctx: AppContext) {
         const row = await loadRow(id).catch(() => null);
         if (!row) return null;
         const refreshing = await scheduler.requestCard(id).catch(() => false);
-        const [history, latest] = await Promise.all([repos.prices.history(id, 'raw', since), repos.prices.latestFor(id)]);
+        const [history, latest] = await Promise.all([repos.prices.history(id, q.segment, since), repos.prices.latestFor(id)]);
         const pts = history.flatMap((p) => (p.median !== null ? [{ t: p.t, v: p.median }] : []));
-        const price = toPrice(latest.find((p) => p.segment === 'raw'));
+        const price = toPrice(latest.find((p) => p.segment === q.segment));
         const change = await periodChange(repos.prices, id, price, q.period, history);
         const base = pts[0]?.v;
         const segments = Object.fromEntries(SEGMENTS.map((s) => [s, toPrice(latest.find((p) => p.segment === s))]));
         return {
-          card: { ...row, price },
+          card: withPrice(row, price),
           change,
           refreshing,
           segments,

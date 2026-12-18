@@ -4,7 +4,7 @@
 import type { Card, CardSet, PriceLatest, Segment } from '../db/schema.ts';
 import type { CardsRepo } from '../repos/cardsRepo.ts';
 import type { PricesRepo } from '../repos/pricesRepo.ts';
-import {rarityName} from './rarity.ts'
+import { rarityName } from './rarity.ts';
 import { confidence } from './confidence.ts';
 import { scoreCard, type ScoreResult } from './scoring.ts';
 
@@ -93,21 +93,27 @@ export function buildRow(c: Card, s: CardSet | undefined, p: PriceLatest | undef
     price,
     priceCheckedAt: c.price_checked_at && Date.parse(c.price_checked_at) <= Date.now() ? c.price_checked_at : null,
     priceStatus: c.price_status,
-    score: scoreCard({
-      name: c.name,
-      category: c.category,
-      rarity: rarityName(c.rarity),
-      releaseDate: s?.release_date ?? null,
-      capturedAt: price?.capturedAt,
-      confidence: price?.confidence?.score,
-      median: price?.median ?? null,
-      offers: price?.offers ?? 0,
-      p25: price?.p25 ?? null,
-      p75: price?.p75 ?? null,
-      change7d: price?.change7d ?? null,
-      change30d: price?.change30d ?? null,
-    }),
+    score: rating(c, s?.release_date ?? null, price),
   };
+}
+function rating(c: Pick<CardRow, 'name' | 'category' | 'rarity'>, releaseDate: string | null, price: CardRow['price']) {
+  return scoreCard({
+    name: c.name,
+    category: c.category,
+    rarity: rarityName(c.rarity),
+    releaseDate,
+    capturedAt: price?.capturedAt,
+    confidence: price?.confidence?.score,
+    median: price?.median ?? null,
+    offers: price?.offers ?? 0,
+    p25: price?.p25 ?? null,
+    p75: price?.p75 ?? null,
+    change7d: price?.change7d ?? null,
+    change30d: price?.change30d ?? null,
+  });
+}
+export function withPrice(c: CardRow, price: CardRow['price']): CardRow {
+  return { ...c, price, score: rating(c, c.set.releaseDate, price) };
 }
 
 /** checkEveryMs : la base peut être modifiée par un autre processus (relevé GitHub Actions) ; on vérifie son empreinte. */

@@ -1,4 +1,5 @@
-import {Radar} from './Radar'
+import { CardImage } from '../components/cards/CardImage';
+import { Radar } from './Radar';
 import { opportunity } from '../lib/opportunity';
 import { ConfidenceDetails } from '../components/cards/ConfidenceDetails';
 import { MarginCalculator } from './MarginCalculator';
@@ -139,7 +140,7 @@ export default function Deals() {
           </div>
         )}
       </Panel>
-      <Radar params={params}/>
+      <Radar params={params} />
       {params.size > 0 && (
         <Button variant="quiet" onClick={() => set({})}>
           Réinitialiser
@@ -155,8 +156,11 @@ export default function Deals() {
         <Panel>
           {items!.map((d) => (
             <article key={d.card_id + d.item_id} className="flex flex-wrap items-center gap-4 border-b border-line py-5 last:border-0">
-              <div className="min-w-48 flex-1">
-                <Link className="text-lg font-bold hover:underline" to={'/carte/' + encodeURIComponent(d.card_id)}>
+              <Link to={'/carte/' + encodeURIComponent(d.card_id) + '?segment=' + d.segment} className="w-16 shrink-0 sm:w-20" aria-label={'Fiche de ' + d.name}>
+                <CardImage image={d.image} name={d.name} tilt={0} />
+              </Link>
+              <div className="min-w-0 flex-1 basis-40 break-words">
+                <Link className="text-lg font-bold hover:underline" to={'/carte/' + encodeURIComponent(d.card_id) + '?segment=' + d.segment}>
                   {d.name} · {d.extension}
                 </Link>
                 <p className="text-sm text-muted break-words">{d.title}</p>
