@@ -24,7 +24,7 @@ export default function Sources() {
 
   return (
     <div className="mx-auto max-w-5xl animate-rise">
-      <SectionHeader icon="🛰️" title="État des sources" sub={`Relevé du marché toutes les ${s.refreshMinutes} minutes · mis à jour ${ago(s.serverTime)}`} />
+      <SectionHeader icon="🛰️" title="État des sources" sub={`Objectif de collecte toutes les ${s.refreshMinutes} minutes · mis à jour ${ago(s.serverTime)}`} />
 
       <Panel className="mb-5">
         <h2 className="font-bold text-lg">Qualité de la collecte · 6 dernières heures</h2>
@@ -79,7 +79,7 @@ export default function Sources() {
               </ol>
             </div>
           ) : (
-            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+            <dl className="mt-3 grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
               <dt className="text-muted">Place de marché</dt>
               <dd>{s.ebay.marketplace} · articles en France · €</dd>
               <dt className="text-muted">Filtre de langue</dt>
@@ -124,7 +124,7 @@ export default function Sources() {
             TCGdex — catalogue français
             <Dot tone={tcg?.consecutive_failures ? 'warn' : 'up'} />
           </h2>
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+          <dl className="mt-3 grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
             <dt className="text-muted">Cartes</dt>
             <dd>
               {num(s.data.cards)} ({num(s.data.universe)} suivies automatiquement)
@@ -145,7 +145,7 @@ export default function Sources() {
 
       <Panel className="mt-5">
         <h2 className="mb-3 text-lg font-bold">Relevés de prix</h2>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        <dl className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-muted">Cartes cotées</dt>
           <dd>{num(s.data.priced)}</dd>
           <dt className="text-muted">Relevés enregistrés</dt>
@@ -164,8 +164,40 @@ export default function Sources() {
                 : `${s.lastCycle.refreshed} cartes, ${s.lastCycle.failed} échecs, ${s.lastCycle.calls} appels · ${ago(s.lastCycle.at)}`
               : 'pas encore exécuté depuis le démarrage'}
           </dd>
-          {s.cadence&&!s.demo&&<><dt className="text-muted">Créneaux couverts sur 24 h</dt><dd className={s.cadence.late?'text-ember':''}>{s.cadence.covered} / {s.cadence.expected} {s.cadence.late?'· collecte en retard':''}</dd></>}
-          <dt className="text-muted">Prochain cycle</dt>
+          {s.cadence && !s.demo && (
+            <>
+              <dt className="text-muted">Créneaux couverts sur 24 h</dt>
+              <dd className={s.cadence.late ? 'text-ember' : ''}>
+                {s.cadence.covered} / {s.cadence.expected} {s.cadence.late ? '· collecte en retard' : ''}
+              </dd>
+            </>
+          )}
+          {s.rotation && !s.demo && (
+            <>
+              <dt>Rotation sur 24 h</dt>
+              <dd>
+                {s.rotation.fresh} / {s.rotation.total} contrôles réussis · {s.rotation.overdue} en retard · {s.rotation.failed} échecs · {s.rotation.unseen} à
+                initialiser
+              </dd>
+            </>
+          )}
+          {s.cadence?.gaps && !s.demo && (
+            <>
+              <dt>Fréquence observée</dt>
+              <dd>
+                {s.cadence.cycles} cycles réussis ou partiels · {s.cadence.meanMinutes == null ? 'intervalle inconnu' : s.cadence.meanMinutes + ' min en moyenne'}
+                <details>
+                  <summary className="text-volt cursor-pointer">{s.cadence.expected - s.cadence.covered} créneaux sans collecte sur 24 h</summary>
+                  {s.cadence.gaps.map((g) => (
+                    <p key={g.from}>
+                      {dateTime(g.from)} → {dateTime(g.to)}
+                    </p>
+                  ))}
+                </details>
+              </dd>
+            </>
+          )}
+          <dt className="text-muted">Prochaine tentative prévue</dt>
           <dd>{s.nextMarketAt ? dateTime(s.nextMarketAt) : '—'}</dd>
         </dl>
       </Panel>

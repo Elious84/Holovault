@@ -80,7 +80,9 @@ export function cardsRepo(db: DB) {
         .where((eb) => eb.or([eb('price_checked_at', 'is', null), eb('price_checked_at', '<', watchedMinAgeIso)]))
         .orderBy((eb) => eb.case().when('price_checked_at', 'is', null).then(0).else(1).end(), 'asc')
         .orderBy('price_checked_at', 'asc')
-        .limit(limit)
+        .orderBy('id','asc')
+        // Réserver une partie du cycle au catalogue même avec de grandes collections.
+        .limit(Math.ceil(limit/2))
         .execute();
       if (watched.length >= limit) return watched;
       const ids = watched.map((c) => c.id);
@@ -89,6 +91,7 @@ export function cardsRepo(db: DB) {
       const rest = await q
         .orderBy((eb) => eb.case().when('price_checked_at', 'is', null).then(0).else(1).end(), 'asc')
         .orderBy('price_checked_at', 'asc')
+        .orderBy('id','asc')
         .limit(limit - watched.length)
         .execute();
       return [...watched, ...rest];

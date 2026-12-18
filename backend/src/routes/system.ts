@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { ApiError, parse } from '../http/errors.ts';
-import { cadence } from '../services/cadence.ts';
+import { cadence,rotation } from '../services/cadence.ts';
 import { PROVIDER } from '../services/priceRefresh.ts';
 
 export function systemRouter(ctx: AppContext) {
@@ -34,7 +34,7 @@ export function systemRouter(ctx: AppContext) {
     const checks = cadence(await repos.providers.recentJobs(new Date(Date.now() - 86400000).toISOString()), config.MARKET_REFRESH_MINUTES);
     const nextMarketAt = s.nextMarketAt;
     res.json({
-      cadence: checks,
+      cadence: checks,rotation:rotation(rows.filter(c=>c.inUniverse)),
       demo: config.DEMO_MODE,
       serverTime: new Date().toISOString(),
       refreshMinutes: config.MARKET_REFRESH_MINUTES,

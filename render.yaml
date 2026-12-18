@@ -1,5 +1,5 @@
 # Render (Blueprint) — API HoloVault. Le relevé des prix tourne dans GitHub Actions (.github/workflows/collect.yml) :
-# ce service gratuit peut s'endormir sans trou dans l'historique.
+# Le secours local fonctionne quand le service est éveillé. Les cycles manqués restent visibles.
 # Les variables « sync: false » sont secrètes : Render les demande à la création (jamais dans le dépôt).
 services:
   - type: web
@@ -28,6 +28,8 @@ services:
       # Le planificateur interne est remplacé par GitHub Actions ; le relevé à la demande reste actif
       - key: SCHEDULER_ENABLED
         value: "false"
+      - key: MAX_CARDS_PER_CYCLE
+        value: "120"
       - key: MARKET_REFRESH_MINUTES
         value: "15"
       - key: IMAGE_PREFETCH

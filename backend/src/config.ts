@@ -52,7 +52,7 @@ const schema = z.object({
   SCHEDULER_ENABLED: bool.default(true),
   MARKET_REFRESH_MINUTES: z.coerce.number().min(1).max(1440).default(5),
   CATALOG_REFRESH_HOURS: z.coerce.number().min(1).max(720).default(24),
-  MAX_CARDS_PER_CYCLE: z.coerce.number().int().min(1).max(200).default(30),
+  MAX_CARDS_PER_CYCLE: z.coerce.number().int().min(1).max(200).default(120),
   // Premier passage : cartes jamais relevées, plus vite, tant que le quota garde une réserve de 25 %
   BACKFILL_PER_CYCLE: z.coerce.number().int().min(0).max(200).default(80),
   // Relevés à la demande (fiche ouverte sans prix) par heure

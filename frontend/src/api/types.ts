@@ -156,7 +156,8 @@ export interface Job {
 }
 
 export interface Status {
- cadence?:{covered:number;expected:number;late:boolean};
+ rotation?:{total:number;fresh:number;failed:number;unseen:number;overdue:number};
+ cadence?:{covered:number;expected:number;late:boolean;meanMinutes?:number|null;cycles?:number;gaps?:{from:string;to:string}[]};
   /** Base de démonstration : historique simulé */
   demo?: boolean;
   serverTime: string;

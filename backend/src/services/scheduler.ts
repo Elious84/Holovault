@@ -116,7 +116,14 @@ export function createScheduler(d: SchedulerDeps) {
       if (!d.config.DATABASE_URL || !d.config.ebayConfigured || d.config.DEMO_MODE) return;
       const check = async () => {
         const last = await d.providers.lastJob('market');
-        if (!last || Date.now() - Date.parse(last.started_at) >= d.config.MARKET_REFRESH_MINUTES * 60000) await jobs.market();
+        const interval=d.config.MARKET_REFRESH_MINUTES*60000
+        const due=last?Date.parse(last.started_at)+interval:Date.now()
+        nextMarketAt=new Date(due).toISOString()
+        if(Date.now()>=due){
+          if(last?.status==='running'&&Date.now()-Date.parse(last.started_at)<3600000)return
+          await jobs.market()
+          nextMarketAt=new Date(Date.now()+interval).toISOString()
+        }
       };
       const tick = () => void check().catch((e) => log.error('Secours de collecte', e));
       const timer = setInterval(tick, 60000);
