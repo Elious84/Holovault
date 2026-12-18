@@ -82,6 +82,9 @@ const schema = z.object({
   EBAY_DAILY_CALL_BUDGET: z.coerce.number().int().min(10).default(4500),
 
   // Comptes
+  VAPID_PUBLIC_KEY:z.string().optional(),
+  VAPID_PRIVATE_KEY:z.string().optional(),
+  VAPID_EMAIL:z.string().email().optional(),
   SMTP_HOST: z.string().min(1).optional(),
   SMTP_PORT: z.coerce.number().int().positive().max(65535).default(465),
   SMTP_USER: z.string().optional(),

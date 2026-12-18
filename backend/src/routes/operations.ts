@@ -1,3 +1,4 @@
+import { endpoint, subscription } from '../providers/push.ts';
 import { search } from '../services/radar.ts';
 import { z } from 'zod';
 import { parse } from '../http/errors.ts';
@@ -54,6 +55,20 @@ export function operationsRouter(ctx: AppContext) {
   });
   r.delete('/me/radar/:id', async (req, res) => {
     await repos.alerts.remove(req.user!.id, req.params.id);
+    res.sendStatus(204);
+  });
+  r.use('/me/push', requireAuth);
+  r.get('/me/push', (_, res) => {
+    res.json({ key: ctx.push?.publicKey ?? null });
+  });
+  r.post('/me/push', async (req, res) => {
+    const sub = parse(subscription, req.body);
+    if (!ctx.push) throw new ApiError(503, 'Push non configuré', 'push');
+    await repos.push.save(req.user!.id, sub.endpoint, JSON.stringify(sub.keys));
+    res.sendStatus(204);
+  });
+  r.delete('/me/push', async (req, res) => {
+    await repos.push.remove(req.user!.id, parse(z.object({ endpoint }), req.body).endpoint);
     res.sendStatus(204);
   });
   return r;

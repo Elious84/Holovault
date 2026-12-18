@@ -71,12 +71,15 @@ export function alertsRepo(db: DB) {
         .where('user_id', '=', user)
         .where('card_id', '=', card)
         .execute(),
-    add: (row: Omit<NotificationRow, 'seen'>) =>
-      db
+    add: async (row: Omit<NotificationRow, 'seen'>) => {
+      const inserted = await db
         .insertInto('notifications')
         .values(row)
         .onConflict((o) => o.columns(['user_id', 'card_id', 'event_key']).doNothing())
         .returning('event_key')
-        .executeTakeFirst(),
+        .executeTakeFirst();
+      if (inserted) await db.updateTable('push_devices').set({ pending: 1 }).where('user_id', '=', row.user_id).execute();
+      return inserted;
+    },
   };
 }

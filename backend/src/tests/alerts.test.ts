@@ -107,3 +107,31 @@ test('radars privés, sans rétroactivité, contrôle et dédoublonnage', async 
   await a('DELETE', p + '/' + id);
   assert.deepEqual((await a('GET', p)).body, []);
 });
+
+test('push privé, destinations contrôlées, reprise et expiration', async (t) => {
+  const fake = await startFakes({ ebayMode: 'ok', ebayCalls: 0, aspectSeen: [] });
+  t.after(fake.close);
+  const app = await startApp(fake.base, { VAPID_EMAIL: 'test@example.fr', VAPID_PRIVATE_KEY: 'test', VAPID_PUBLIC_KEY: 'test' });
+  t.after(app.close);
+  const call = client(app.base),
+    p = '/api/me/push';
+  assert.equal((await call('GET', p)).status, 401);
+  await call('POST', '/api/auth/register', { email: 'alice@example.fr', displayName: 'Alice', password: 'motdepasse-1' });
+  const endpoint = 'https://web.push.apple.com/test',
+    keys = { p256dh: 'a'.repeat(87), auth: 'b'.repeat(22) };
+  assert.equal((await call('POST', p, { endpoint: 'https://example.fr/test', keys })).status, 400);
+  assert.equal((await call('POST', p, { endpoint, keys })).status, 204);
+  const repo = app.ctx.repos.push;
+  assert.equal((await repo.claim()).length, 0);
+  await repo.mark(1, endpoint);
+  const { flushPush } = await import('../services/push.ts');
+  for (const statusCode of [503, 410])
+    await flushPush(repo, {
+      publicKey: '',
+      send: async () => {
+        throw { statusCode };
+      },
+    });
+  await repo.mark(1, endpoint);
+  assert.equal((await repo.claim()).length, 0);
+});

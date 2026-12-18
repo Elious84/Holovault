@@ -165,6 +165,7 @@ export interface WatchlistTable {
 }
 
 export interface Database {
+ push_devices: {endpoint:string;user_id:number;keys_json:string;pending:number};
  radars: {id:string;user_id:number;filters:string;created_at:string};
  reviews: {fingerprint:string;card_id:string;verdict:string;checked:string};
   collection_quality: { card_id: string; checked_at: string; received: number; accepted: number; incomplete: number };

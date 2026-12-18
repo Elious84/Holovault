@@ -1,5 +1,7 @@
 // Assemblage des dépendances (dépôts, fournisseurs, services). Un seul endroit à modifier pour
 // changer de base de données ou de fournisseur ; les tests construisent leur propre contexte.
+import {pushRepo} from './repos/pushRepo.ts'
+import {pushProvider} from './providers/push.ts'
 import { alertsRepo } from './repos/alertsRepo.ts';
 import { createMailer } from './providers/smtp.ts';
 import path from 'node:path';
@@ -29,6 +31,7 @@ export function createContext(config: Config, handle: DbHandle) {
   const { db } = handle;
   const mailer = createMailer(config);
   const repos = {
+    push:pushRepo(db),
     alerts: alertsRepo(db),
     cards: cardsRepo(db),
     prices: pricesRepo(db),
@@ -76,6 +79,6 @@ export function createContext(config: Config, handle: DbHandle) {
     },
   });
 
-  return { mailer, config, db, handle, repos, tcgdex, ebay, priceRefresh, catalog, view, events, images, sessions, scheduler };
+  return { push:pushProvider(config),mailer, config, db, handle, repos, tcgdex, ebay, priceRefresh, catalog, view, events, images, sessions, scheduler };
 }
 export type AppContext = ReturnType<typeof createContext>;

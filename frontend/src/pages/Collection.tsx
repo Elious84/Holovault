@@ -1,6 +1,7 @@
 import {Alerts} from './Alerts';
 // Collection du compte : valeur, plus-value, alertes de prix, export, reprise de la collection v1.
 import { useMemo } from 'react';
+import {Push} from './Push'
 import { Link } from 'react-router-dom';
 import { useMe, useWatchlist, useWatchMutations, type WatchEntry } from '../api/queries';
 import { Button, Change, EmptyState, ErrorState, SectionHeader, Skeleton, StatTile } from '../components/ui/primitives';
@@ -91,6 +92,7 @@ export default function Collection() {
       <SectionHeader icon="⭐" title="Ma collection" sub={`${user.display_name}, tes cartes suivies et ton portefeuille, enregistrés dans ton compte.`} action={items.length ? <Button size="sm" onClick={exportCsv}>⬇ Exporter en CSV</Button> : undefined} />
 
       <Alerts user={user.id}/>
+      <Push/>
       {v1.length > 0 && (
         <div className="panel mb-5 flex flex-wrap items-center gap-4 border-volt/30 px-5 py-4">
           <span className="text-2xl" aria-hidden>

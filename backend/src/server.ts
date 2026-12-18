@@ -1,4 +1,5 @@
 // Point d'entrée : configuration → base (migrations) → contexte → planificateur → HTTP.
+import { flushPush } from './services/push.ts';
 import { loadConfig } from './config.ts';
 import { createApp } from './app.ts';
 import { createContext, openConfiguredDatabase } from './context.ts';
@@ -19,14 +20,20 @@ log.info(`base de données : ${ctx.handle.kind === 'postgres' ? 'PostgreSQL (DAT
 const app = createApp(ctx);
 const server = app.listen(config.PORT, config.HOST, () => {
   log.info(`HoloVault API sur http://${config.HOST}:${config.PORT}`);
-  log.info(config.ebayConfigured ? 'eBay France : activé' : 'eBay France : NON configuré — aucun prix du marché français ne sera relevé (voir backend/.env.example)');
+  log.info(
+    config.ebayConfigured ? 'eBay France : activé' : 'eBay France : NON configuré — aucun prix du marché français ne sera relevé (voir backend/.env.example)',
+  );
 });
 
 if (config.SCHEDULER_ENABLED) await ctx.scheduler.start();
-else if(config.NODE_ENV==="production"&&config.MARKET_FALLBACK)ctx.scheduler.startFallback();
+else if (config.NODE_ENV === 'production' && config.MARKET_FALLBACK) ctx.scheduler.startFallback();
 
+const send = () => ctx.push && void flushPush(ctx.repos.push, ctx.push).catch(() => log.warn('Envoi push différé'));
+const timer = ctx.push ? setInterval(send, 30000) : undefined;
+send();
 async function shutdown(signal: string) {
   log.info(`arrêt (${signal})`);
+  clearInterval(timer);
   ctx.scheduler.stop();
   ctx.events.close();
   server.close();
