@@ -2,7 +2,7 @@ import {fingerprint} from '../services/review.ts'
 import { verifyCandidates } from './verification.ts';
 import { recordAlerts } from './alerts.ts';
 import { evidence } from './confidence.ts';
-import { independentOffers, comparableKey } from './deals.ts';
+import { freshSince, independentOffers, comparableKey } from './deals.ts';
 // Relevé des prix du marché français (eBay.fr) : quota journalier, priorités, coupe-circuit.
 // En cas d'échec, rien n'est effacé : les derniers relevés valides restent servis.
 import type { Card, Segment } from '../db/schema.ts';
@@ -44,7 +44,11 @@ export function cardsForThisCycle(now: Date, callsUsed: number, budget: number, 
   if (remaining <= 0) return 0;
   const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   const cyclesLeft = Math.max(1, Math.ceil((midnight - now.getTime()) / (cycleMinutes * 6e4)));
-  return Math.max(0, Math.min(maxPerCycle, Math.floor(remaining / cyclesLeft / CALLS_PER_CARD)));
+  // Reprendre le retard quand plusieurs déclenchements ont été manqués, sans dépasser le plafond du cycle.
+  const elapsed = 1 - (midnight - now.getTime()) / 864e5;
+  const behind = Math.max(0, budget * elapsed - callsUsed);
+  const allocation = Math.min(remaining, Math.max(remaining / cyclesLeft, behind));
+  return Math.min(maxPerCycle, Math.floor(allocation / CALLS_PER_CARD));
 }
 
 /** Premier passage : cartes jamais relevées, en gardant 25 % du quota du jour pour le suivi régulier. */
@@ -176,9 +180,9 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
   return {
     refreshCard,
 
-    /** Relève une carte jamais relevée dès qu'on l'ouvre (limité par heure et par quota). Renvoie la promesse ou null. */
+    /** Relève une carte jamais relevée ou ancienne dès qu'on l'ouvre (limité par heure et par quota). Renvoie la promesse ou null. */
     async requestCard(card: Card): Promise<{ done: Promise<unknown> } | null> {
-      if (!ebay || card.price_checked_at) return null;
+      if (!ebay || (card.price_checked_at && card.price_checked_at > freshSince(now().getTime()))) return null;
       const existing = inFlight.get(card.id);
       if (existing) return { done: existing };
       const t = now().getTime();
@@ -188,6 +192,10 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
       if (st?.paused_until && st.paused_until > now().toISOString()) return null;
       const usage = await providers.usageToday(PROVIDER);
       if (usage.calls >= config.EBAY_DAILY_CALL_BUDGET * 0.9) return null;
+      // Les lectures asynchrones du quota peuvent laisser passer deux ouvertures simultanées.
+      const pending = inFlight.get(card.id);
+      if (pending) return {done: pending};
+      if (onDemandLog.length >= config.ON_DEMAND_PER_HOUR) return null;
       onDemandLog.push(t);
       const p = refreshCard(card)
         .then(() => providers.success(PROVIDER))

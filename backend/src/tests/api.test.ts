@@ -27,7 +27,10 @@ test('catalogue FR synchronisé depuis TCGdex', async () => {
 test('cycle de marché : prix eBay.fr filtrés (FR, non gradé / gradé), quota compté', async () => {
   const r = await app.ctx.priceRefresh.runCycle();
   assert.equal(r.status, 'ok');
-  assert.ok(state.aspectSeen.some((a) => a.includes('Langue:{Français}')), 'filtre de langue eBay appliqué après détection');
+  assert.ok(
+    state.aspectSeen.some((a) => a.includes('Langue:{Français}')),
+    'filtre de langue eBay appliqué après détection',
+  );
   const latest = await app.ctx.repos.prices.latestFor('sv03.5-199');
   const raw = latest.find((p) => p.segment === 'raw');
   assert.equal(raw?.offers, 3, 'japonaise, lot et gradée exclues du non gradé');
@@ -53,13 +56,13 @@ test('API publique : liste, fiche, historique, prévision, marché', async () =>
   const detail = await call('GET', '/api/cards/sv03.5-199');
   assert.equal(detail.body.card.number, '199/165');
   assert.equal(detail.body.segments.graded_10.median, 900);
-  assert.equal(detail.body.priceSources[0].id,"ebay_fr");
-  assert.equal(detail.body.priceSources[0].quotes.find((p:{segment:string})=>p.segment==="raw").capturedAt,detail.body.segments.raw.capturedAt);
-  assert.equal((await call("GET","/api/opportunities?offers=3")).body.top[0].card.id,"sv03.5-199");
-  assert.equal((await call("GET","/api/opportunities?offers=-1")).status,400);
-  const cmp = await call("GET","/api/compare?ids=sv03.5-199,sv03.5-200");
-  assert.equal(cmp.body.series[0].segments.raw_nm.median,320);
-  assert.equal(cmp.body.series[1].segments.graded_10,null);
+  assert.equal(detail.body.priceSources[0].id, 'ebay_fr');
+  assert.equal(detail.body.priceSources[0].quotes.find((p: { segment: string }) => p.segment === 'raw').capturedAt, detail.body.segments.raw.capturedAt);
+  assert.equal((await call('GET', '/api/opportunities?offers=3')).body.top[0].card.id, 'sv03.5-199');
+  assert.equal((await call('GET', '/api/opportunities?offers=-1')).status, 400);
+  const cmp = await call('GET', '/api/compare?ids=sv03.5-199,sv03.5-200');
+  assert.equal(cmp.body.series[0].segments.raw_nm.median, 320);
+  assert.equal(cmp.body.series[1].segments.graded_10, null);
   assert.ok(detail.body.listings.length >= 3);
   assert.match(detail.body.sources.prices, /eBay\.fr/);
   const hist = await call('GET', '/api/cards/sv03.5-199/history?period=30d');
@@ -83,7 +86,11 @@ test('comptes : inscription, session, isolation des collections, CSRF', async ()
   assert.equal(reg.body.user.email, 'alice@example.fr');
   assert.equal(reg.body.user.password_hash, undefined, 'le hash ne sort jamais');
   assert.equal((await alice('POST', '/api/auth/register', { email: 'alice@example.fr', password: 'motdepasse-1', displayName: 'Alice' })).status, 409);
-  assert.equal((await bob('POST', '/api/auth/register', { email: 'bob@example.fr', password: 'court', displayName: 'Bob' })).status, 400, 'mot de passe trop faible');
+  assert.equal(
+    (await bob('POST', '/api/auth/register', { email: 'bob@example.fr', password: 'court', displayName: 'Bob' })).status,
+    400,
+    'mot de passe trop faible',
+  );
   await bob('POST', '/api/auth/register', { email: 'bob@example.fr', password: 'motdepasse-2', displayName: 'Bob' });
 
   assert.equal((await alice('PUT', '/api/me/watchlist/sv03.5-199', { buyPrice: 250, quantity: 2 })).status, 201);
@@ -198,7 +205,7 @@ test('premier passage : plus de cartes par cycle tant que le quota garde 25 % de
   assert.equal(backfillForThisCycle(0, 0, 4500, 80), 0);
 });
 
-test("historique compacté : un relevé par jour après 30 j, par semaine après 180 j, récents intacts", async () => {
+test('historique compacté : un relevé par jour après 30 j, par semaine après 180 j, récents intacts', async () => {
   const db = app.ctx.db;
   const now = Date.parse('2026-12-16T12:00:00Z');
   const base = { card_id: 'sv03.5-199', source: 'ebay_fr', segment: 'raw' as const, currency: 'EUR', offers: 3, price_median: 300, lang_method: 'aspect' };
@@ -217,4 +224,66 @@ test("historique compacté : un relevé par jour après 30 j, par semaine après
   assert.equal(left.filter((r) => r.captured_at < at(30, 0) && r.captured_at >= at(180, 0)).length, 2, 'un par jour');
   assert.ok(left.filter((r) => r.captured_at < at(180, 0)).length <= 2, 'au plus un par semaine');
   assert.equal(removed, rows.length - left.length);
+});
+
+test('une fiche ancienne est actualisée sans boucler et conserve les deux relevés', async (t) => {
+  const a = await startApp(fakes.base);
+  t.after(a.close);
+  await a.ctx.catalog.run();
+  const id = 'sv03.5-199',
+    path = '/api/cards/' + id;
+  const call = client(a.base);
+  const card = (await a.ctx.repos.cards.get(id))!;
+  await a.ctx.priceRefresh.refreshCard(card);
+  await a.ctx.repos.cards.markChecked(id, 'ok', new Date(Date.now() - 2 * 864e5).toISOString());
+  a.ctx.view.invalidate();
+  assert.equal((await call('GET', path)).body.refreshing, true);
+  for (let i = 0; i < 100 && a.ctx.priceRefresh.isRefreshing(id); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal((await call('GET', path)).body.refreshing, false);
+  assert.equal((await call('GET', path + '/history')).body.points.length, 2);
+  assert.equal((await call('GET', path + '/forecast')).body.status, 'insufficient');
+});
+test('rattrapage des cycles absents dans les limites du budget', async () => {
+  const { cardsForThisCycle } = await import('../services/priceRefresh.ts');
+  const now = new Date('2026-12-18T06:00:00Z');
+  assert.equal(cardsForThisCycle(now, 177, 4500, 15, 120), 120);
+  assert.equal(cardsForThisCycle(now, 4500, 4500, 15, 120), 0);
+  assert.ok(cardsForThisCycle(now, 1125, 4500, 15, 120) < 45);
+});
+
+test('historique, indice et première prévision sur huit jours cotés couvrant quatorze jours', async (t) => {
+  const a = await startApp(fakes.base);
+  t.after(a.close);
+  const { db, catalog, priceRefresh, repos, scheduler } = a.ctx;
+  await catalog.run();
+  const id = 'sv03.5-199',
+    path = '/api/cards/' + id;
+  const call = client(a.base);
+  await priceRefresh.refreshCard((await repos.cards.get(id))!);
+  const { id: _key, ...row } = await db.selectFrom('price_snapshots').selectAll().where('card_id', '=', id).where('segment', '=', 'raw').executeTakeFirstOrThrow();
+  const insert = (days: number) =>
+    db
+      .insertInto('price_snapshots')
+      .values({ ...row, captured_at: new Date(Date.parse(row.captured_at) - days * 864e5).toISOString(), price_median: 310 - days })
+      .execute();
+  for (let i = 2; i <= 12; i += 2) await insert(i);
+  const waiting = (await call('GET', path + '/forecast')).body;
+  assert.equal(waiting.status, 'insufficient');
+  assert.equal(waiting.history.minObservations, 8);
+  assert.equal(waiting.history.minSpanDays, 14);
+  await insert(14);
+  await scheduler.rebuildIndex();
+  const result = (await call('GET', path + '/forecast')).body;
+  assert.equal(result.status, 'ok');
+  assert.deepEqual(
+    result.horizons.map((x: { available: boolean }) => x.available),
+    [true, false, false],
+  );
+  assert.ok(result.horizons[0].median > 0);
+  assert.equal((await call('GET', path + '/forecast?segment=graded_10')).body.status, 'insufficient');
+  assert.equal((await call('GET', path + '/history?period=24h')).body.points.length, 1);
+  assert.equal((await call('GET', path + '/history?period=all')).body.points.length, 8);
+  const index = (await call('GET', '/api/market/index?period=all')).body.points;
+  assert.equal(index.length, 15);
+  assert.ok(index.at(-1).index_value > index[0].index_value);
 });

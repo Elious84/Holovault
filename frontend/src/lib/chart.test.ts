@@ -16,7 +16,11 @@ test('étendue avec marge', () => {
 });
 
 test('point le plus proche', () => {
-  const pts = [{ t: 0, v: 1 }, { t: 10, v: 2 }, { t: 20, v: 3 }];
+  const pts = [
+    { t: 0, v: 1 },
+    { t: 10, v: 2 },
+    { t: 20, v: 3 },
+  ];
   assert.equal(nearest(pts, 14)?.v, 2);
   assert.equal(nearest(pts, 16)?.v, 3);
   assert.equal(nearest([], 1), undefined);
@@ -27,4 +31,36 @@ test('formats français', () => {
   assert.equal(pct(null), '—');
   assert.equal(trend(-0.05), 'down');
   assert.equal(trend(null), 'none');
+});
+
+import { timeAxis, cursorPoints } from './chart.ts';
+test('les observations intrajournalières utilisent toute la largeur', () => {
+  const axis = timeAxis(1000, 3601000, 3);
+  assert.deepEqual(axis.dates, [1000, 1801000, 3601000]);
+  assert.equal(axis.hourly, true);
+  const one = timeAxis(1000, 1000, 3);
+  assert.equal((one.t0 + one.t1) / 2, 1000);
+});
+test('le curseur ne prolonge pas le réel dans la prévision', () => {
+  const real = {
+      points: [
+        { t: 1, v: 1 },
+        { t: 2, v: 2 },
+      ],
+    },
+    future = {
+      points: [
+        { t: 2, v: 2 },
+        { t: 3, v: 3 },
+      ],
+    };
+  assert.deepEqual(
+    cursorPoints([real, future], 3).map((x) => x.p.v),
+    [3],
+  );
+  assert.deepEqual(
+    cursorPoints([real, future], 1).map((x) => x.p.v),
+    [1],
+  );
+  assert.equal(cursorPoints([real, future], 2).length, 2);
 });

@@ -46,7 +46,7 @@ export function SectionHeader({ icon, title, sub, action }: { icon?: string; tit
 
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-xl border border-line bg-white/5 p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full flex-wrap rounded-xl border border-line bg-white/5 p-1">
       {options.map((o) => (
         <button
           key={o.id}

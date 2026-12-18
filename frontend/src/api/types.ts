@@ -107,7 +107,7 @@ export interface Forecast {
   reason?: string;
   current: number | null;
   currentAt: string | null;
-  history: { observations: number; spanDays: number; firstAt: string | null };
+  history: { minObservations?:number; minSpanDays?:number; observations: number; spanDays: number; firstAt: string | null };
   model?: { driftDaily: number; driftShrunk: number; volatilityDaily: number; r2: number };
   horizons: HorizonForecast[];
   confidence?: { score: number; label: 'faible' | 'moyenne' | 'élevée'; reasons: string[] };

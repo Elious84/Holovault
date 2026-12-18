@@ -3,15 +3,18 @@ import { useMemo, useState } from 'react';
 import { useForecast, useHistory } from '../../api/queries';
 import type { Segment } from '../../api/types';
 import { Legend, TimeChart } from '../../components/charts/TimeChart';
-import { Change, EmptyState, ErrorState, Panel, SectionHeader, Segmented, Skeleton } from '../../components/ui/primitives';
+import { Change, ErrorState, Panel, SectionHeader, Segmented, Skeleton } from '../../components/ui/primitives';
 import { cx } from '../../components/ui/cx';
-import { eur, pct } from '../../lib/format';
+import { dateTime, eur, pct } from '../../lib/format';
 
 export function ForecastSection({ id, segment }: { id: string; segment: Segment }) {
   const f = useForecast(id, segment);
   const h = useHistory(id, segment, 'all');
   const [horizon, setHorizon] = useState<'7' | '30' | '90'>('30');
 
+  const progress = f.data?.history;
+  const required = progress?.minObservations ?? 8;
+  const span = progress?.minSpanDays ?? 14;
   const chart = useMemo(() => {
     const data = f.data;
     if (!data || data.status !== 'ok') return null;
@@ -19,7 +22,9 @@ export function ForecastSection({ id, segment }: { id: string; segment: Segment 
     if (!hz?.path) return null;
     const last = Date.parse(data.currentAt ?? hz.path[0]?.t ?? '');
     const lookback = Math.max(hz.days * 2, 30) * 864e5;
-    const hist = (h.data?.points ?? []).filter((p) => p.median !== null && Date.parse(p.t) >= last - lookback).map((p) => ({ t: Date.parse(p.t), v: p.median as number }));
+    const hist = (h.data?.points ?? [])
+      .filter((p) => p.median !== null && Date.parse(p.t) >= last - lookback)
+      .map((p) => ({ t: Date.parse(p.t), v: p.median as number }));
     return {
       hz,
       last,
@@ -37,19 +42,37 @@ export function ForecastSection({ id, segment }: { id: string; segment: Segment 
       ) : !f.data ? (
         <Skeleton className="h-72" />
       ) : f.data.status === 'insufficient' ? (
-        <EmptyState title="Données insuffisantes pour prévoir">
-          <p>{f.data.reason}</p>
-          <p className="mt-2 text-sm text-dim">
-            Historique actuel : {f.data.history.observations} jour{f.data.history.observations > 1 ? 's' : ''} de relevé. HoloVault n'affiche aucune prévision tant que les données ne le
-            permettent pas.
+        <div className="space-y-4 text-sm">
+          <h3 className="font-bold text-ink">Prévision à 7 jours en attente</h3>
+          <p>{f.data.currentAt ? 'Dernière médiane observée le ' + dateTime(f.data.currentAt) + ' · ' + eur(f.data.current, 2) : 'Sans cote FR pour cet état'}</p>
+          {progress && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(
+                [
+                  ['Jours distincts avec cote', progress.observations, required],
+                  ['Durée couverte en jours', progress.spanDays, span],
+                ] as const
+              ).map(([label, value, max]) => (
+                <label className="block" key={label}>
+                  {label} · {value} / {max}
+                  <progress className="block w-full mt-2 accent-volt" value={Math.min(value, max)} max={max} />
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="text-muted">
+            {progress && progress.observations >= required && progress.spanDays >= span
+              ? f.data.reason
+              : 'Seul le dernier prix exploitable de chaque jour UTC compte. Les deux conditions doivent être réunies avec une cote récente.'}
           </p>
-        </EmptyState>
+          <p className="text-muted">Les projections à 30 et 90 jours nécessitent respectivement 30 et 90 jours d’historique.</p>
+        </div>
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <Segmented
               label="Horizon"
-              value={horizon}
+              value={chart ? (String(chart.hz.days) as typeof horizon) : horizon}
               onChange={setHorizon}
               options={f.data.horizons.filter((x) => x.available).map((x) => ({ id: String(x.days) as '7' | '30' | '90', label: `${x.days} jours` }))}
             />
@@ -68,26 +91,32 @@ export function ForecastSection({ id, segment }: { id: string; segment: Segment 
             )}
           </div>
 
-          {chart && (
-            <>
-              <Legend
-                items={[
-                  { label: 'Prix réel (médiane FR)', color: '#ffd23f' },
-                  { label: 'Prévision (scénario neutre)', color: '#38e1ff', dashed: true },
-                  { label: 'Fourchette probable à 80 %', color: '#38e1ff', band: true },
-                ]}
-              />
-              <TimeChart
-                ariaLabel="Prix réel et prévision"
-                series={[
-                  { id: 'hist', label: 'Réel', color: '#ffd23f', points: chart.hist, dots: chart.hist.length < 30 },
-                  { id: 'fc', label: 'Prévision', color: '#38e1ff', points: chart.med, dashed: true },
-                ]}
-                bands={[{ id: 'band', color: '#38e1ff', points: chart.band }]}
-                marker={{ t: chart.last, label: 'Dernier relevé' }}
-                format={(v) => eur(v, v >= 100 ? 0 : 2)}
-              />
-            </>
+          {h.isError ? (
+            <ErrorState error={h.error} retry={() => h.refetch()} />
+          ) : !h.data ? (
+            <Skeleton className="h-64" />
+          ) : (
+            chart && (
+              <>
+                <Legend
+                  items={[
+                    { label: 'Prix réel (médiane FR)', color: '#ffd23f' },
+                    { label: 'Prévision (scénario neutre)', color: '#38e1ff', dashed: true },
+                    { label: 'Fourchette probable à 80 %', color: '#38e1ff', band: true },
+                  ]}
+                />
+                <TimeChart
+                  ariaLabel="Prix réel et prévision"
+                  series={[
+                    { id: 'hist', label: 'Réel', color: '#ffd23f', points: chart.hist, dots: chart.hist.length < 30 },
+                    { id: 'fc', label: 'Prévision', color: '#38e1ff', points: chart.med, dashed: true },
+                  ]}
+                  bands={[{ id: 'band', color: '#38e1ff', points: chart.band }]}
+                  marker={{ t: chart.last, label: 'Dernier relevé' }}
+                  format={(v) => eur(v, v >= 100 ? 0 : 2)}
+                />
+              </>
+            )
           )}
 
           <div className="mt-5 -mx-2 overflow-x-auto">
@@ -124,7 +153,10 @@ export function ForecastSection({ id, segment }: { id: string; segment: Segment 
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-dim">Prix actuel : {eur(f.data.current)}. Dans 8 cas sur 10 environ, le prix devrait rester entre les scénarios baissier et haussier si le marché se comporte comme par le passé.</p>
+          <p className="mt-2 text-xs text-dim">
+            Prix actuel : {eur(f.data.current)}. Dans 8 cas sur 10 environ, le prix devrait rester entre les scénarios baissier et haussier si le marché se comporte
+            comme par le passé.
+          </p>
 
           <div className="mt-5 grid gap-3 md:grid-cols-3">
             <Info title="Validation sur le passé">
@@ -149,9 +181,7 @@ export function ForecastSection({ id, segment }: { id: string; segment: Segment 
                 "Évolution de l'offre mesurable après 30 jours de relevés."
               )}
             </Info>
-            <Info title="Saisonnalité et volumes">
-              {f.data.seasonality.reason} Les volumes de ventes ne sont pas publiés par eBay.
-            </Info>
+            <Info title="Saisonnalité et volumes">{f.data.seasonality.reason} Les volumes de ventes ne sont pas publiés par eBay.</Info>
           </div>
           <ul className="mt-4 grid gap-1 text-xs text-dim">
             {f.data.notes.map((n) => (

@@ -93,7 +93,7 @@ export function createScheduler(d: SchedulerDeps) {
       }),
   };
 
-  /** Relevé immédiat d'une carte jamais relevée (fiche ouverte, comparaison) ; prévient les navigateurs ensuite. */
+  /** Relevé immédiat d'une carte sans relevé récent (fiche ouverte, comparaison) ; prévient les navigateurs ensuite. */
   async function requestCard(id: string) {
     const card = await d.cards.get(id);
     if (!card) return false;

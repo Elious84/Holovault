@@ -1,7 +1,7 @@
 // Graphique temporel SVG réutilisable : plusieurs courbes, zones (fourchettes), marqueur « aujourd'hui »,
 // info-bulle au survol (souris et tactile), largeur adaptative.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { extent, nearest, niceTicks, type Pt } from '../../lib/chart';
+import { extent, cursorPoints, timeAxis, niceTicks, type Pt } from '../../lib/chart';
 
 export interface Series {
   id: string;
@@ -26,11 +26,12 @@ interface Props {
   format: (v: number) => string;
   marker?: { t: number; label: string };
   ariaLabel: string;
+  dailyUTC?: boolean;
 }
 
 const PAD = { l: 58, r: 14, t: 16, b: 28 };
 
-export function TimeChart({ series, bands = [], height = 260, format, marker, ariaLabel }: Props) {
+export function TimeChart({ series, bands = [], height = 260, format, marker, ariaLabel, dailyUTC = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(720);
   const [hoverT, setHoverT] = useState<number | null>(null);
@@ -39,7 +40,7 @@ export function TimeChart({ series, bands = [], height = 260, format, marker, ar
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => e && setWidth(Math.max(280, e.contentRect.width)));
+    const ro = new ResizeObserver(([e]) => e && setWidth(Math.max(180, e.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -50,19 +51,13 @@ export function TimeChart({ series, bands = [], height = 260, format, marker, ar
     if (!ts.length) return null;
     const tMin = Math.min(...ts);
     const tMax = Math.max(...ts);
-    // Un seul relevé (ou plusieurs le même jour) : axe élargi à 2 jours, point centré
-    const single = tMax - tMin < 864e5;
-    const mid = (tMin + tMax) / 2;
-    const t0 = single ? mid - 864e5 : tMin;
-    const t1 = single ? mid + 864e5 : tMax;
+    const { t0, t1, dates, hourly } = timeAxis(tMin, tMax, width < 480 ? 3 : 5);
     const [v0, v1] = extent(vs);
     const ticks = niceTicks(v0, v1, 4).filter((v) => v >= v0 && v <= v1);
     const x = (t: number) => PAD.l + ((t - t0) / (t1 - t0 || 1)) * (width - PAD.l - PAD.r);
     const y = (v: number) => height - PAD.b - ((v - v0) / (v1 - v0 || 1)) * (height - PAD.t - PAD.b);
     const span = t1 - t0;
-    const n = width < 480 ? 3 : 5;
-    const dates = single ? [mid] : Array.from({ length: n }, (_, i) => t0 + (span * i) / (n - 1));
-    return { t0, t1, x, y, ticks, dates, span };
+    return { t0, t1, x, y, ticks, dates, span, hourly };
   }, [series, bands, width, height]);
 
   if (!geo) return null;
@@ -72,7 +67,13 @@ export function TimeChart({ series, bands = [], height = 260, format, marker, ar
 
   // Libellés de dates sans doublon (historique de quelques jours seulement)
   const dateLabels = geo.dates
-    .map((t) => ({ t, label: new Date(t).toLocaleDateString('fr-FR', dateFmt) }))
+    .map((t) => ({
+      t,
+      label:
+        geo.hourly && !dailyUTC
+          ? new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+          : new Date(t).toLocaleDateString('fr-FR', { ...dateFmt, timeZone: dailyUTC ? 'UTC' : undefined }),
+    }))
     .filter((d, i, a) => i === 0 || d.label !== a[i - 1]!.label);
 
   const onMove = (clientX: number) => {
@@ -82,12 +83,12 @@ export function TimeChart({ series, bands = [], height = 260, format, marker, ar
     const t = geo.t0 + ((px - PAD.l) / (width - PAD.l - PAD.r)) * (geo.t1 - geo.t0);
     setHoverT(Math.max(geo.t0, Math.min(geo.t1, t)));
   };
-  const hovered = hoverT === null ? [] : series.map((s) => ({ s, p: nearest(s.points, hoverT) })).filter((h) => h.p);
+  const hovered = hoverT === null ? [] : cursorPoints(series, hoverT);
   const hx = hovered[0]?.p ? x(hovered[0].p.t) : null;
 
   return (
     <div ref={wrap} className="relative w-full select-none" onPointerMove={(e) => onMove(e.clientX)} onPointerLeave={() => setHoverT(null)}>
-      <svg width={width} height={height} role="img" aria-label={ariaLabel} className="block overflow-visible">
+      <svg width={width} height={height} role="img" aria-label={ariaLabel} className="block max-w-full overflow-visible" viewBox={`0 0 ${width} ${height}`}>
         <defs>
           {series
             .filter((s) => s.area)
@@ -121,7 +122,10 @@ export function TimeChart({ series, bands = [], height = 260, format, marker, ar
           b.points.length > 1 ? (
             <path
               key={b.id}
-              d={`${b.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t)},${y(p.hi)}`).join('')}${[...b.points].reverse().map((p) => `L${x(p.t)},${y(p.lo)}`).join('')}Z`}
+              d={`${b.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t)},${y(p.hi)}`).join('')}${[...b.points]
+                .reverse()
+                .map((p) => `L${x(p.t)},${y(p.lo)}`)
+                .join('')}Z`}
               fill={b.color}
               opacity={0.18}
             />
@@ -139,7 +143,10 @@ export function TimeChart({ series, bands = [], height = 260, format, marker, ar
           s.points.length ? (
             <g key={s.id}>
               {s.area && s.points.length > 1 && (
-                <path d={`${path(s.points)}L${x(s.points[s.points.length - 1]!.t)},${height - PAD.b}L${x(s.points[0]!.t)},${height - PAD.b}Z`} fill={`url(#${gid}-${s.id})`} />
+                <path
+                  d={`${path(s.points)}L${x(s.points[s.points.length - 1]!.t)},${height - PAD.b}L${x(s.points[0]!.t)},${height - PAD.b}Z`}
+                  fill={`url(#${gid}-${s.id})`}
+                />
               )}
               {s.points.length > 1 && (
                 <path
@@ -171,7 +178,14 @@ export function TimeChart({ series, bands = [], height = 260, format, marker, ar
           className="pointer-events-none absolute top-2 z-10 min-w-36 rounded-xl border border-line-2 bg-panel-solid/95 px-3 py-2 text-xs shadow-xl"
           style={{ left: Math.min(Math.max(hx + 12, 0), width - 170) }}
         >
-          <p className="mb-1 font-bold text-muted">{new Date(hovered[0].p.t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <p className="mb-1 font-bold text-muted">
+            {new Date(hovered[0].p.t).toLocaleString('fr-FR', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              ...(dailyUTC ? { timeZone: 'UTC' } : { hour: '2-digit', minute: '2-digit' }),
+            })}
+          </p>
           {hovered.map(({ s, p }) => (
             <p key={s.id} className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-1.5">
@@ -194,7 +208,11 @@ export function Legend({ items }: { items: { label: string; color: string; dashe
         <span key={i.label} className="flex items-center gap-1.5">
           <i
             className="inline-block w-3.5 rounded"
-            style={i.band ? { height: 9, background: i.color, opacity: 0.35 } : { height: 3, background: i.dashed ? `repeating-linear-gradient(90deg, ${i.color} 0 4px, transparent 4px 7px)` : i.color }}
+            style={
+              i.band
+                ? { height: 9, background: i.color, opacity: 0.35 }
+                : { height: 3, background: i.dashed ? `repeating-linear-gradient(90deg, ${i.color} 0 4px, transparent 4px 7px)` : i.color }
+            }
           />
           {i.label}
         </span>

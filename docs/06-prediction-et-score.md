@@ -49,3 +49,8 @@ Le score de carte reste indépendant. Dans les bonnes affaires, les critères co
 
 ## Suivi prospectif
 Le premier cycle exploitable de chaque journée UTC fige les quatre sélections sans filtre, hors démonstration. Pour chaque carte, la référence est la médiane non gradée disponible à la sélection. À 30, 60 et 90 jours révolus, le premier relevé FR exploitable des 24 heures suivantes fixe définitivement le résultat. Une échéance manquée est comptée à part. Les cartes répétées à plusieurs dates ont autant d’observations. Les résultats sur /resultats décrivent les variations des médianes demandées et ne constituent ni des ventes réalisées ni un rendement net. Aucune reconstitution rétroactive.
+
+## Lecture des séries courtes
+L’historique de la fiche conserve les heures de relevé. Les observations du même jour restent visibles, même si leurs médianes sont identiques. Le tableau permet de consulter les bornes et l’effectif de chaque relevé. Les périodes filtrent la série disponible, sans compléter les jours manquants. L’indice quotidien utilise les dates UTC et la règle de report de sept jours. La variation affichée au-dessus de la courbe porte sur les points visibles.
+La prévision agrège les relevés par jour UTC et par état. Plusieurs relevés le même jour ne débloquent pas une projection. L’API expose les deux minimums de la première échéance pour afficher la progression.
+Une fiche ouverte sans contrôle depuis six heures peut déclencher un nouveau relevé dans la limite du quota. Les cycles réguliers peuvent rattraper les appels non utilisés au prorata du temps UTC écoulé, dans la limite du plafond par cycle et du budget journalier. Cette reprise ne recrée aucun relevé passé.

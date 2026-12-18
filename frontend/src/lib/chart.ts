@@ -46,3 +46,25 @@ export function nearest(points: Pt[], t: number): Pt | undefined {
   const b = points[hi] as Pt;
   return Math.abs(a.t - t) <= Math.abs(b.t - t) ? a : b;
 }
+
+export function timeAxis(start: number, end: number, count: number) {
+  const single = start === end;
+  const t0 = single ? start - 43200000 : start,
+    t1 = single ? end + 43200000 : end;
+  return {
+    t0,
+    t1,
+    hourly: !single && end - start <= 86400000,
+    dates: single ? [start] : Array.from({ length: count }, (_, i) => start + ((end - start) * i) / (count - 1)),
+  };
+}
+// Positionner le curseur sur le point réel le plus proche, puis limiter les séries à leur domaine.
+export function cursorPoints<T extends { points: Pt[] }>(series: T[], t: number) {
+  const candidates = series.flatMap((s) => {
+    const p = nearest(s.points, t);
+    return p ? [{ s, p }] : [];
+  });
+  const anchor = candidates.reduce<number | undefined>((best, x) => (best === undefined || Math.abs(x.p.t - t) < Math.abs(best - t) ? x.p.t : best), undefined);
+  if (anchor === undefined) return [];
+  return candidates.filter(({ s, p }) => p.t === anchor && s.points.length);
+}

@@ -1,4 +1,4 @@
-import {ConfidenceDetails} from '../components/cards/ConfidenceDetails';
+import { ConfidenceDetails } from '../components/cards/ConfidenceDetails';
 // Fiche détaillée d'une carte : prix FR par état, historique, prévision, score, annonces sources, collection.
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,7 +10,7 @@ import { TypeDots } from '../components/cards/CardTile';
 import { WatchButton } from '../components/cards/WatchButton';
 import { Legend, TimeChart } from '../components/charts/TimeChart';
 import { Change, EmptyState, ErrorState, Panel, ScoreRing, SectionHeader, Segmented, SignalChip, Skeleton } from '../components/ui/primitives';
-import { ago, date, dateTime, eur } from '../lib/format';
+import { ago, date, dateTime, eur, pct } from '../lib/format';
 import { setAsset } from '../lib/images';
 import { FACTORS, PERIODS, SEGMENTS } from '../lib/labels';
 import { ForecastSection } from './card/ForecastSection';
@@ -100,24 +100,46 @@ export default function CardPage() {
           <Panel className="mt-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-bold">Prix du marché français par état</h2>
-              <span className="text-xs text-muted">{c.priceCheckedAt ? `Relevé ${ago(c.priceCheckedAt)} · ${dateTime(c.priceCheckedAt)}` : d.refreshing ? (
+              <span className="text-xs text-muted">
+                {d.refreshing ? (
                   <span className="inline-flex items-center gap-1.5 text-volt">
                     <span className="size-2 animate-pulse rounded-full bg-volt" /> Relevé eBay.fr en cours…
                   </span>
+                ) : c.priceCheckedAt ? (
+                  `Relevé ${ago(c.priceCheckedAt)} · ${dateTime(c.priceCheckedAt)}`
                 ) : (
                   'Pas encore relevée (prochains cycles)'
-                )}</span>
+                )}
+              </span>
             </div>
-            <SegmentTable detail={d} selected={segment} onSelect={setSegment} />{seg?.median&&<ConfidenceDetails value={seg.confidence}/>}
+            <SegmentTable detail={d} selected={segment} onSelect={setSegment} />
+            {seg?.median && <ConfidenceDetails value={seg.confidence} />}
             <h3 className="mt-5 font-bold">Prix demandés par source · {SEGMENTS[segment].label}</h3>
-            {d.priceSources.map(source=>{
-              const price=source.quotes.find(p=>p.segment===segment);
-              return <div key={source.id} className="flex flex-wrap gap-3 py-2 text-sm"><strong>{source.label}</strong>
-              {source.unavailable?<button className="text-volt" onClick={()=>q.refetch()}>Source indisponible · Réessayer</button>:price?<><b>{eur(price.median,2)}</b><span className="text-muted">{price.offers} offres · {dateTime(price.capturedAt)}</span></>:"Sans cote FR"}</div>;
+            {d.priceSources.map((source) => {
+              const price = source.quotes.find((p) => p.segment === segment);
+              return (
+                <div key={source.id} className="flex flex-wrap gap-3 py-2 text-sm">
+                  <strong>{source.label}</strong>
+                  {source.unavailable ? (
+                    <button className="text-volt" onClick={() => q.refetch()}>
+                      Source indisponible · Réessayer
+                    </button>
+                  ) : price ? (
+                    <>
+                      <b>{eur(price.median, 2)}</b>
+                      <span className="text-muted">
+                        {price.offers} offres · {dateTime(price.capturedAt)}
+                      </span>
+                    </>
+                  ) : (
+                    'Sans cote FR'
+                  )}
+                </div>
+              );
             })}
             <p className="mt-3 text-xs leading-relaxed text-dim">
-              Source : {d.sources.prices ?? 'eBay.fr — aucun relevé pour le moment'}. Prix demandés hors frais de port, valeurs aberrantes écartées. Le grade et l'état sont lus sur
-              l'annonce (état eBay et titre).
+              Source : {d.sources.prices ?? 'eBay.fr — aucun relevé pour le moment'}. Prix demandés hors frais de port, valeurs aberrantes écartées. Le grade et
+              l'état sont lus sur l'annonce (état eBay et titre).
             </p>
           </Panel>
 
@@ -126,7 +148,15 @@ export default function CardPage() {
               <Mini label="Médiane" value={eur(seg.median)} big />
               <Mini label="Min · Max" value={`${eur(seg.min)} · ${eur(seg.max)}`} />
               <Mini label="Annonces FR" value={`${seg.offers}`} sub={seg.offersTotal !== null ? `${seg.offersTotal} résultats eBay avant filtrage` : undefined} />
-              <Mini label="Variations" value={<span className="flex flex-wrap gap-x-3"><Change value={seg.change24h} title="24 h" /> <Change value={seg.change7d} title="7 jours" /> <Change value={seg.change30d} title="30 jours" /></span>} sub="24 h · 7 j · 30 j" />
+              <Mini
+                label="Variations"
+                value={
+                  <span className="flex flex-wrap gap-x-3">
+                    <Change value={seg.change24h} title="24 h" /> <Change value={seg.change7d} title="7 jours" /> <Change value={seg.change30d} title="30 jours" />
+                  </span>
+                }
+                sub="24 h · 7 j · 30 j"
+              />
             </div>
           ) : null}
 
@@ -170,13 +200,21 @@ export default function CardPage() {
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {d.listings.map((l) => (
                   <li key={l.item_id}>
-                    <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-3 py-2 text-sm transition hover:bg-white/[0.07]">
+                    <a
+                      href={l.url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-3 py-2 text-sm transition hover:bg-white/[0.07]"
+                    >
                       <span className="min-w-0 truncate text-muted">
                         <span className="mr-2 rounded bg-white/5 px-1.5 py-0.5 text-[11px] font-bold text-ink">{l.grade ?? SEGMENTS[l.segment].short}</span>
                         {l.title}
-                        {l.first_seen&&<small className="block text-muted">Vue depuis le {dateTime(l.first_seen)}</small>}
+                        {l.first_seen && <small className="block text-muted">Vue depuis le {dateTime(l.first_seen)}</small>}
                       </span>
-                      <b className="tnum shrink-0 font-mono">{eur(l.price,2)}{l.previous_price!=null&&<small className="block text-muted">Avant {eur(l.previous_price,2)}</small>}</b>
+                      <b className="tnum shrink-0 font-mono">
+                        {eur(l.price, 2)}
+                        {l.previous_price != null && <small className="block text-muted">Avant {eur(l.previous_price, 2)}</small>}
+                      </b>
                     </a>
                   </li>
                 ))}
@@ -236,7 +274,9 @@ function SegmentTable({ detail, selected, onSelect }: { detail: CardDetail; sele
                   {active && <span className="mr-1.5 text-volt">●</span>}
                   {SEGMENTS[s].label}
                 </td>
-                <td className="tnum px-3 text-right font-mono font-bold">{has ? eur(p!.median) : <span className="font-sans text-xs font-normal text-dim">aucune annonce</span>}</td>
+                <td className="tnum px-3 text-right font-mono font-bold">
+                  {has ? eur(p!.median) : <span className="font-sans text-xs font-normal text-dim">aucune annonce</span>}
+                </td>
                 <td className="tnum px-3 text-right font-mono">{has ? eur(p!.mean) : ''}</td>
                 <td className="tnum px-3 text-right font-mono">{has ? eur(p!.min) : ''}</td>
                 <td className="tnum px-3 text-right font-mono">{has ? eur(p!.max) : ''}</td>
@@ -269,7 +309,11 @@ function Insights({ title, items, tone, empty }: { title: string; items: string[
         {items.length ? (
           items.map((r) => (
             <li key={r} className="flex gap-2.5 text-sm leading-snug">
-              <span className={`grid size-[22px] shrink-0 place-items-center rounded-lg text-xs font-black ${tone === 'up' ? 'bg-up/15 text-up' : 'bg-ember/15 text-ember'}`}>{tone === 'up' ? '▲' : '!'}</span>
+              <span
+                className={`grid size-[22px] shrink-0 place-items-center rounded-lg text-xs font-black ${tone === 'up' ? 'bg-up/15 text-up' : 'bg-ember/15 text-ember'}`}
+              >
+                {tone === 'up' ? '▲' : '!'}
+              </span>
               {r}
             </li>
           ))
@@ -286,6 +330,8 @@ function HistorySection({ id, segment }: { id: string; segment: Segment }) {
   const h = useHistory(id, segment, period);
   const pts = (h.data?.points ?? []).filter((p) => p.median !== null);
   const median = pts.map((p) => ({ t: Date.parse(p.t), v: p.median as number }));
+  const first = median[0],
+    last = median.at(-1);
   const band = pts.filter((p) => p.p25 !== null && p.p75 !== null).map((p) => ({ t: Date.parse(p.t), lo: p.p25 as number, hi: p.p75 as number }));
   const min = pts.filter((p) => p.min !== null).map((p) => ({ t: Date.parse(p.t), v: p.min as number }));
   return (
@@ -294,14 +340,27 @@ function HistorySection({ id, segment }: { id: string; segment: Segment }) {
         icon="📈"
         title="Historique des prix"
         sub={`${SEGMENTS[segment].label} · relevés enregistrés dans la base HoloVault`}
-        action={<Segmented label="Période" value={period} onChange={setPeriod} options={PERIODS} />}
+        action={<Segmented label="Période" value={period} onChange={setPeriod} options={[{ id: '24h', label: '24 h' }, ...PERIODS]} />}
       />
       {h.isError ? (
         <ErrorState error={h.error} retry={() => h.refetch()} />
       ) : !h.data ? (
         <Skeleton className="h-64" />
-      ) : median.length ? (
+      ) : first && last ? (
         <>
+          <div className="mb-3 space-y-1 text-sm">
+            <strong className="text-ink">
+              {median.length} relevé{median.length > 1 ? 's' : ''} avec cote · {eur(last.v, 2)}
+            </strong>
+            {median.length > 1 ? (
+              <p>
+                {dateTime(pts[0]!.t)} → {dateTime(pts.at(-1)!.t)} · {last.v === first.v ? 'Médiane inchangée' : pct(last.v / first.v - 1, 2)} sur les relevés
+                disponibles
+              </p>
+            ) : (
+              <p>{dateTime(pts[0]!.t)} · Une deuxième cote permettra de mesurer la variation.</p>
+            )}
+          </div>
           <Legend
             items={[
               { label: 'Prix médian', color: '#ffd23f' },
@@ -316,12 +375,49 @@ function HistorySection({ id, segment }: { id: string; segment: Segment }) {
               { id: 'min', label: 'Minimum', color: '#38e1ff', points: min, dashed: true },
             ]}
             bands={[{ id: 'iqr', color: '#ffd23f', points: band }]}
-            format={(v) => eur(v, v >= 100 ? 0 : 2)}
+            format={(v) => eur(v, 2)}
           />
-          {median.length < 3 && <p className="mt-2 text-xs text-dim">La courbe s'enrichit à chaque relevé (plusieurs fois par jour pour les cartes suivies).</p>}
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer font-bold text-volt">Détail des relevés ({h.data.points.length})</summary>
+            <div className="max-h-72 overflow-auto" tabIndex={0} role="region" aria-label="Relevés de prix">
+              <table className="w-full text-right tnum">
+                <thead>
+                  <tr>
+                    <th className="text-left">Date et heure</th>
+                    <th>Min.</th>
+                    <th>Médiane</th>
+                    <th>Max.</th>
+                    <th>Offres</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...h.data.points].reverse().map((p, i) => (
+                    <tr key={p.t + i} className="border-t border-line">
+                      <td className="text-left py-2">{dateTime(p.t)}</td>
+                      <td>{eur(p.min, 2)}</td>
+                      <td>{p.median === null ? 'Sans cote FR' : eur(p.median, 2)}</td>
+                      <td>{eur(p.max, 2)}</td>
+                      <td>{p.offers}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </>
       ) : (
-        <EmptyState title="Pas encore d'historique">Aucun relevé de prix pour cet état sur la période choisie.</EmptyState>
+        <EmptyState
+          title="Sans cote FR"
+          action={
+            period !== 'all' && (
+              <button className="underline text-volt" onClick={() => setPeriod('all')}>
+                Voir tout l’historique
+              </button>
+            )
+          }
+        >
+          Aucune médiane exploitable pour cet état sur la période choisie.
+        </EmptyState>
       )}
     </Panel>
   );

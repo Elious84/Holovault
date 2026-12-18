@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMarketIndex, useOverview, useStatus } from '../api/queries';
 import type { Period } from '../api/types';
-import {Opportunities} from './Opportunities';
+import { Opportunities } from './Opportunities';
 import { CardLine } from '../components/cards/CardTile';
 import { Legend, TimeChart } from '../components/charts/TimeChart';
 import { Change, EmptyState, ErrorState, Panel, SectionHeader, Segmented, Skeleton, StatTile } from '../components/ui/primitives';
@@ -23,8 +23,8 @@ function SetupBanner() {
         <div className="min-w-0 flex-1">
           <p className="font-bold">Les prix du marché français ne sont pas encore relevés</p>
           <p className="text-sm text-muted">
-            HoloVault relève les prix sur eBay.fr avec l'API officielle d'eBay. Ajoute tes clés gratuites dans <code className="text-ink">backend/.env</code> : le premier relevé
-            démarre dans les 5 minutes. Aucun prix n'est affiché d'ici là, rien n'est inventé.
+            HoloVault relève les prix sur eBay.fr avec l'API officielle d'eBay. Ajoute tes clés gratuites dans <code className="text-ink">backend/.env</code> : le
+            premier relevé démarre dans les 5 minutes. Aucun prix n'est affiché d'ici là, rien n'est inventé.
           </p>
         </div>
         <Link to="/sources" className="text-sm font-bold text-volt hover:underline">
@@ -46,6 +46,9 @@ export default function Dashboard() {
 
   const ch = d?.indicators.change;
   const idxPts = (idx.data?.points ?? []).map((p) => ({ t: Date.parse(p.day), v: p.index_value }));
+  const start = idxPts[0],
+    end = idxPts.at(-1);
+  const dayLabel = (t: number) => new Date(t).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
   const valuePts = (idx.data?.points ?? []).map((p) => ({ t: Date.parse(p.day), v: p.total_value }));
 
   return (
@@ -57,11 +60,12 @@ export default function Dashboard() {
           Marché français · {d?.lastPriceAt ? `relevé ${ago(d.lastPriceAt)}` : 'en attente du premier relevé'}
         </span>
         <h1 className="mt-4 max-w-3xl font-display text-[clamp(34px,4.6vw,58px)] leading-[1.03] tracking-wide">
-          Le marché des cartes Pokémon <em className="bg-gradient-to-r from-volt via-ember to-ball bg-clip-text text-transparent not-italic">en français</em>, en direct.
+          Le marché des cartes Pokémon <em className="bg-gradient-to-r from-volt via-ember to-ball bg-clip-text text-transparent not-italic">en français</em>, en
+          direct.
         </h1>
         <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-muted">
-          Prix relevés sur les annonces françaises d'eBay.fr, séparés par état (non gradée, quasi neuve, gradée), historisés en base et analysés : indice de marché, tendances et
-          prévisions statistiques.
+          Prix relevés sur les annonces françaises d'eBay.fr, séparés par état (non gradée, quasi neuve, gradée), historisés en base et analysés : indice de marché,
+          tendances et prévisions statistiques.
         </p>
         {d && (
           <p className="mt-4 text-sm text-dim">
@@ -71,13 +75,31 @@ export default function Dashboard() {
       </section>
 
       <SetupBanner />
-      <Link className="inline-block text-volt underline py-2" to="/extensions">Carte thermique des extensions →</Link>
-      <Link className="inline-block text-volt underline py-2" to="/resultats">Résultats à 30, 60 et 90 jours →</Link>
-      <div className="mb-4 flex gap-5 text-volt font-semibold"><a href="#interessantes">Cartes intéressantes ↓</a><Link to="/bonnes-affaires">Bonnes affaires →</Link></div>
+      <Link className="inline-block text-volt underline py-2" to="/extensions">
+        Carte thermique des extensions →
+      </Link>
+      <Link className="inline-block text-volt underline py-2" to="/resultats">
+        Résultats à 30, 60 et 90 jours →
+      </Link>
+      <div className="mb-4 flex gap-5 text-volt font-semibold">
+        <a href="#interessantes">Cartes intéressantes ↓</a>
+        <Link to="/bonnes-affaires">Bonnes affaires →</Link>
+      </div>
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <StatTile loading={!d} label="Valeur du marché suivi" value={eur(d?.indicators.totalValue, 0)} sub={<span className="text-muted">somme des médianes FR</span>} />
-        <StatTile loading={!d} label="Prix moyen" value={eur(d?.indicators.averagePrice)} sub={<span className="text-muted">médiane : {eur(d?.indicators.medianPrice)}</span>} accent="var(--color-sky)" />
+        <StatTile
+          loading={!d}
+          label="Valeur du marché suivi"
+          value={eur(d?.indicators.totalValue, 0)}
+          sub={<span className="text-muted">somme des médianes FR</span>}
+        />
+        <StatTile
+          loading={!d}
+          label="Prix moyen"
+          value={eur(d?.indicators.averagePrice)}
+          sub={<span className="text-muted">médiane : {eur(d?.indicators.medianPrice)}</span>}
+          accent="var(--color-sky)"
+        />
         <StatTile
           loading={!d}
           label="Indice HoloVault FR"
@@ -98,7 +120,11 @@ export default function Dashboard() {
         {(['24h', '7d', '30d', '1y'] as const).map((k) => (
           <div key={k} className="panel flex items-center justify-between px-5 py-3.5">
             <span className="text-sm font-semibold text-muted">Variation {k === '24h' ? '24 h' : k === '7d' ? '7 jours' : k === '30d' ? '30 jours' : '1 an'}</span>
-            {d ? <Change value={ch?.[k]} className="text-base" title={ch?.[k] === null ? "Pas encore assez d'historique pour cette période" : undefined} /> : <Skeleton className="h-5 w-16" />}
+            {d ? (
+              <Change value={ch?.[k]} className="text-base" title={ch?.[k] === null ? "Pas encore assez d'historique pour cette période" : undefined} />
+            ) : (
+              <Skeleton className="h-5 w-16" />
+            )}
           </div>
         ))}
       </div>
@@ -112,19 +138,67 @@ export default function Dashboard() {
         />
         {idx.isError ? (
           <ErrorState error={idx.error} retry={() => idx.refetch()} />
-        ) : idxPts.length >= 2 ? (
+        ) : !idx.data ? (
+          <Skeleton className="h-64" />
+        ) : start && end ? (
           <>
+            <div className="mb-4 text-sm space-y-1">
+              <strong>
+                {idxPts.length} jour{idxPts.length > 1 ? 's' : ''} disponible{idxPts.length > 1 ? 's' : ''} · {dayLabel(start.t)}
+                {idxPts.length > 1 ? ' → ' + dayLabel(end.t) : ''}
+              </strong>
+              <p>
+                {idxPts.length > 1
+                  ? 'Variation de l’indice sur cet intervalle · ' + pct(end.v / start.v - 1, 3)
+                  : 'Le premier point est enregistré. Une deuxième journée permettra de mesurer l’évolution.'}
+              </p>
+              <p className="text-muted">Un point par jour UTC. Les périodes plus longues que l’historique montrent les mêmes relevés.</p>
+            </div>
             <Legend items={[{ label: 'Indice (base 100)', color: '#ffd23f' }]} />
-            <TimeChart ariaLabel="Indice du marché français" series={[{ id: 'idx', label: 'Indice', color: '#ffd23f', points: idxPts, area: true }]} format={(v) => v.toFixed(v >= 1000 ? 0 : 1)} />
+            <TimeChart
+              dailyUTC
+              ariaLabel="Indice du marché français"
+              series={[{ id: 'idx', label: 'Indice', color: '#ffd23f', points: idxPts, area: true, dots: idxPts.length < 30 }]}
+              format={(v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}
+            />
             <div className="mt-4">
               <Legend items={[{ label: 'Valeur totale du marché suivi (€)', color: '#a77bff' }]} />
-              <TimeChart ariaLabel="Valeur totale du marché suivi" height={160} series={[{ id: 'val', label: 'Valeur', color: '#a77bff', points: valuePts }]} format={(v) => eur(v, 0)} />
+              <TimeChart
+                dailyUTC
+                ariaLabel="Valeur totale du marché suivi"
+                height={160}
+                series={[{ id: 'val', label: 'Valeur', color: '#a77bff', points: valuePts, dots: valuePts.length < 30 }]}
+                format={(v) => eur(v, 0)}
+              />
             </div>
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer font-bold text-volt">Détail quotidien</summary>
+              <div className="max-h-72 overflow-auto" role="region" tabIndex={0} aria-label="Valeurs quotidiennes">
+                <table className="w-full text-right tnum">
+                  <thead>
+                    <tr>
+                      <th className="text-left">Jour UTC</th>
+                      <th>Indice</th>
+                      <th>Valeur du panier</th>
+                      <th>Cartes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...idx.data.points].reverse().map((p) => (
+                      <tr key={p.day} className="border-t border-line">
+                        <td className="py-2 text-left">{dayLabel(Date.parse(p.day))}</td>
+                        <td>{p.index_value.toLocaleString('fr-FR', { minimumFractionDigits: 3 })}</td>
+                        <td>{eur(p.total_value, 2)}</td>
+                        <td>{p.cards}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
           </>
         ) : (
-          <EmptyState title="Courbe disponible après deux jours de relevés">
-            L'indice se construit à partir des prix enregistrés chaque jour dans la base. {idxPts.length === 1 ? 'Premier jour enregistré : la courbe apparaîtra demain.' : 'Aucun relevé pour le moment.'}
-          </EmptyState>
+          <EmptyState title="Aucun indice sur cette période">Les relevés français alimentent l’indice à chaque cycle de collecte.</EmptyState>
         )}
       </Panel>
 
@@ -134,7 +208,18 @@ export default function Dashboard() {
           icon="🔀"
           title="Mouvements du marché"
           sub="Variation de la médiane française (cartes à 2 € et plus)."
-          action={<Segmented label="Période des mouvements" value={movers} onChange={setMovers} options={[{ id: '24h', label: '24 h' }, { id: '7d', label: '7 j' }, { id: '30d', label: '30 j' }]} />}
+          action={
+            <Segmented
+              label="Période des mouvements"
+              value={movers}
+              onChange={setMovers}
+              options={[
+                { id: '24h', label: '24 h' },
+                { id: '7d', label: '7 j' },
+                { id: '30d', label: '30 j' },
+              ]}
+            />
+          }
         />
         <div className="grid gap-4 lg:grid-cols-3">
           <MoversPanel title="Plus fortes hausses" icon="🚀" cards={d?.movers.up} metric={movers} loading={!d} />
@@ -144,19 +229,25 @@ export default function Dashboard() {
               <span aria-hidden>👀</span> Les plus consultées
               <small className="font-normal text-muted">· 30 j sur HoloVault</small>
             </h3>
-            {d?.mostViewed.length ? d.mostViewed.map((v) => <CardLine key={v.card.id} card={v.card} valueLabel={`${v.views} vue${v.views > 1 ? 's' : ''}`} />) : <p className="py-6 text-center text-sm text-muted">Pas encore de consultations.</p>}
+            {d?.mostViewed.length ? (
+              d.mostViewed.map((v) => <CardLine key={v.card.id} card={v.card} valueLabel={`${v.views} vue${v.views > 1 ? 's' : ''}`} />)
+            ) : (
+              <p className="py-6 text-center text-sm text-muted">Pas encore de consultations.</p>
+            )}
           </Panel>
         </div>
       </section>
-
-
 
       <div className="mt-9 grid gap-4 lg:grid-cols-[1fr_1.4fr]">
         <Panel>
           <h3 className="mb-3 flex items-center gap-2.5 text-[17px] font-bold">
             <span aria-hidden>🛒</span> Les plus proposées en France
           </h3>
-          {d?.mostOffered.length ? d.mostOffered.map((c) => <CardLine key={c.id} card={c} valueLabel={`${c.price?.offers} annonces`} />) : <p className="py-6 text-center text-sm text-muted">Aucune donnée.</p>}
+          {d?.mostOffered.length ? (
+            d.mostOffered.map((c) => <CardLine key={c.id} card={c} valueLabel={`${c.price?.offers} annonces`} />)
+          ) : (
+            <p className="py-6 text-center text-sm text-muted">Aucune donnée.</p>
+          )}
         </Panel>
         <Panel>
           <h3 className="mb-4 flex items-center gap-2.5 text-[17px] font-bold">
@@ -194,7 +285,19 @@ export default function Dashboard() {
   );
 }
 
-function MoversPanel({ title, icon, cards, metric, loading }: { title: string; icon: string; cards?: import('../api/types').CardRow[]; metric: '24h' | '7d' | '30d'; loading: boolean }) {
+function MoversPanel({
+  title,
+  icon,
+  cards,
+  metric,
+  loading,
+}: {
+  title: string;
+  icon: string;
+  cards?: import('../api/types').CardRow[];
+  metric: '24h' | '7d' | '30d';
+  loading: boolean;
+}) {
   const key = metric === '24h' ? 'change24h' : metric === '7d' ? 'change7d' : 'change30d';
   return (
     <Panel>
@@ -202,7 +305,11 @@ function MoversPanel({ title, icon, cards, metric, loading }: { title: string; i
         <span aria-hidden>{icon}</span> {title}
       </h3>
       {loading ? (
-        <div className="grid gap-2">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-14" />)}</div>
+        <div className="grid gap-2">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-14" />
+          ))}
+        </div>
       ) : cards?.length ? (
         cards.map((c) => <CardLine key={c.id} card={c} value={c.price?.[key]} />)
       ) : (

@@ -117,8 +117,8 @@ export function cardsRouter(ctx: AppContext) {
       req.user ? repos.watchlist.get(req.user.id, id) : Promise.resolve(undefined),
     ]);
     repos.market.addView(id).catch(() => {});
-    // Carte jamais relevée : relevé immédiat en arrière-plan (le navigateur est prévenu à la fin)
-    const refreshing = !row.priceCheckedAt && ((await scheduler.requestCard(id).catch(() => false)) || priceRefresh.isRefreshing(id));
+    // Le service limite les relevés à la demande selon la fraîcheur et le quota.
+    const refreshing = priceRefresh.isRefreshing(id) || (await scheduler.requestCard(id).catch(() => false));
     const q = `${row.name.replace(/[-_]/g, ' ')} ${row.localId}`;
     res.json({
       card: row,

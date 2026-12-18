@@ -44,9 +44,9 @@ export interface CardFilters {
 export const useStatus = () => useQuery({ queryKey: ['status'], queryFn: () => api<Status>('/api/status'), refetchInterval: 60_000 });
 export const useMeta = () => useQuery({ queryKey: ['meta'], queryFn: () => api<Meta>('/api/meta'), staleTime: 10 * 60_000 });
 export const useOverview = (movers: '24h' | '7d' | '30d') =>
-  useQuery({ queryKey: ['overview', movers], queryFn: () => api<Overview>(`/api/market/overview${qs({ movers })}`), placeholderData: keepPreviousData });
+  useQuery({ queryKey: ['overview', movers],refetchInterval:300000, queryFn: () => api<Overview>(`/api/market/overview${qs({ movers })}`), placeholderData: keepPreviousData });
 export const useMarketIndex = (period: Period) =>
-  useQuery({ queryKey: ['index', period], queryFn: () => api<{ points: IndexPoint[] }>(`/api/market/index${qs({ period })}`), placeholderData: keepPreviousData });
+  useQuery({ queryKey: ['index', period],refetchInterval: 300000, queryFn: () => api<{ points: IndexPoint[] }>(`/api/market/index${qs({ period })}`) });
 export const useCards = (f: CardFilters, enabled = true) =>
   useQuery({
     queryKey: ['cards', f],
@@ -59,16 +59,16 @@ export const useCard = (id: string) =>
     queryKey: ['card', id],
     queryFn: () => api<CardDetail>(`/api/cards/${encodeURIComponent(id)}`),
     // Relevé à la demande en cours : on revient chercher le résultat (secours si le flux temps réel est coupé)
-    refetchInterval: (q) => (q.state.data?.refreshing ? 2500 : false),
+    refetchInterval: (q) => (q.state.data?.refreshing ? 2500 : 300000),
   });
 export const useHistory = (id: string, segment: Segment, period: Period) =>
   useQuery({
     queryKey: ['history', id, segment, period],
     queryFn: () => api<{ points: HistoryPoint[] }>(`/api/cards/${encodeURIComponent(id)}/history${qs({ segment, period })}`),
-    placeholderData: keepPreviousData,
+    refetchInterval:300000,
   });
 export const useForecast = (id: string, segment: Segment) =>
-  useQuery({ queryKey: ['forecast', id, segment], queryFn: () => api<Forecast>(`/api/cards/${encodeURIComponent(id)}/forecast${qs({ segment })}`) });
+  useQuery({ queryKey: ['forecast', id, segment],refetchInterval:300000, queryFn: () => api<Forecast>(`/api/cards/${encodeURIComponent(id)}/forecast${qs({ segment })}`) });
 export const useCompare = (ids: string[], period: Period) =>
   useQuery({
     queryKey: ['compare', ids, period],

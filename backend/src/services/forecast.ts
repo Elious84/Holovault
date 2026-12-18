@@ -40,7 +40,7 @@ export interface ForecastResult {
   reason?: string;
   current: number | null;
   currentAt: string | null;
-  history: { observations: number; spanDays: number; firstAt: string | null };
+  history: { minObservations:number; minSpanDays:number; observations: number; spanDays: number; firstAt: string | null };
   model?: { driftDaily: number; driftShrunk: number; volatilityDaily: number; r2: number };
   horizons: HorizonForecast[];
   confidence?: { score: number; label: 'faible' | 'moyenne' | 'élevée'; reasons: string[] };
@@ -160,7 +160,7 @@ export function forecast(obs: Obs[], marketDrift = 0, marketSpanDays = 0, now = 
   const base = {
     current: last?.v ?? null,
     currentAt: last ? new Date(last.t).toISOString() : null,
-    history: { observations: obs.length, spanDays: Math.floor(spanDays), firstAt: first ? new Date(first.t).toISOString() : null },
+    history: { minObservations:MIN_OBSERVATIONS,minSpanDays:MIN_SPAN[7]!,observations: obs.length, spanDays: Math.floor(spanDays), firstAt: first ? new Date(first.t).toISOString() : null },
     seasonality,
     notes,
   };
