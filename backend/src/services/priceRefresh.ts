@@ -1,4 +1,4 @@
-import {fingerprint} from '../services/review.ts'
+import { fingerprint } from '../services/review.ts';
 import { verifyCandidates } from './verification.ts';
 import { recordAlerts } from './alerts.ts';
 import { evidence } from './confidence.ts';
@@ -100,19 +100,27 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
       await prices.incomplete(card.id, now().toISOString(), result.items.length);
       throw new Error('Recherche eBay incomplète, cote non recalculée');
     }
-    const blocked=new Set((await prices.reviews(card.id)).filter(r=>r.verdict!=='ok').map(r=>r.fingerprint))
-    const foundListings = parseListings(result.items, query, Boolean(lang)).filter(l=>!blocked.has(fingerprint(card.id,l.itemId,l.title))).filter((l) => !l.endsAt || Date.parse(l.endsAt) > now().getTime());
+    const blocked = new Set((await prices.reviews(card.id)).filter((r) => r.verdict !== 'ok').map((r) => r.fingerprint));
+    const foundListings = parseListings(result.items, query, Boolean(lang))
+      .filter((l) => !blocked.has(fingerprint(card.id, l.itemId, l.title)))
+      .filter((l) => !l.endsAt || Date.parse(l.endsAt) > now().getTime());
     const capturedAt = now().toISOString();
     const days = await prices.observationDays(card.id, capturedAt);
     const { listings, deals } = await verifyCandidates(ebay, prices, card.id, foundListings, query, days, now);
     const bySeg = new Map<Segment, ParsedListing[]>();
-    for (const l of listings) for (const s of l.segments) bySeg.set(s, [...(bySeg.get(s) ?? []), l]);
+    for (const l of listings) bySeg.set(l.segment, [...(bySeg.get(l.segment) ?? []), l]);
+    const excluded = new Map<string, string>();
 
     const stats: SnapshotInput[] = [];
     for (const seg of SEGMENTS) {
       const ls = independentOffers(bySeg.get(seg) ?? []);
       if (!ls.length && seg !== 'raw') continue; // l'absence d'annonce non gradée est un relevé utile (offre nulle)
       const statsForSegment = priceStats(ls.map((l) => l.price));
+      const retained = new Set(ls.map((l) => l.itemId));
+      for (const l of bySeg.get(seg) ?? []) {
+        if (!retained.has(l.itemId)) excluded.set(l.itemId, 'Autre offre moins chère du même vendeur');
+        else if (l.price < statsForSegment.price_min! || l.price > statsForSegment.price_max!) excluded.set(l.itemId, 'Prix atypique');
+      }
       stats.push({
         segment: seg,
         offers_total: seg === 'raw' ? result.total : null,
@@ -126,6 +134,7 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
         .sort((a, b) => a.price - b.price)
 
         .map((l) => ({
+          exclusion: excluded.get(l.itemId) ?? null,
           item_id: l.itemId,
           ends_at: l.endsAt ? new Date(l.endsAt).toISOString() : null,
           segment: seg,
@@ -194,7 +203,7 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
       if (usage.calls >= config.EBAY_DAILY_CALL_BUDGET * 0.9) return null;
       // Les lectures asynchrones du quota peuvent laisser passer deux ouvertures simultanées.
       const pending = inFlight.get(card.id);
-      if (pending) return {done: pending};
+      if (pending) return { done: pending };
       if (onDemandLog.length >= config.ON_DEMAND_PER_HOUR) return null;
       onDemandLog.push(t);
       const p = refreshCard(card)

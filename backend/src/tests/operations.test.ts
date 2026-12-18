@@ -6,7 +6,7 @@ test('administration privée et fermée par défaut', async (t) => {
     ebayMode: 'ok',
     ebayCalls: 0,
     aspectSeen: [],
-    listings: [80, 100, 100, 100, 100, 100].map((n) => ['Dracaufeu ex 199/165 FR NM', n]),
+    listings: [80, 100, 100, 100, 100, 100, 100].map((n,i) => [i===6?'Dracaufeu ex 199/165 FR':'Dracaufeu ex 199/165 FR NM', n]),
   });
   t.after(fake.close);
   const app = await startApp(fake.base);
@@ -38,7 +38,7 @@ test('suivi prospectif sans anticipation, réécriture ou démo', async (t) => {
     ebayMode: 'ok',
     ebayCalls: 0,
     aspectSeen: [],
-    listings: [80, 100, 100, 100, 100, 100].map((n) => ['Dracaufeu ex 199/165 FR NM', n]),
+    listings: [80, 100, 100, 100, 100, 100, 100].map((n,i) => [i===6?'Dracaufeu ex 199/165 FR':'Dracaufeu ex 199/165 FR NM', n]),
   });
   t.after(fake.close);
   const app = await startApp(fake.base);

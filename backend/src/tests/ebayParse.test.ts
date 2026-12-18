@@ -46,7 +46,7 @@ test('grades et états', () => {
   assert.deepEqual(segmentsOf('Dracaufeu ex 199/165 FR PSA 10').all, ['graded_10']);
   assert.deepEqual(segmentsOf('Dracaufeu ex 199/165 FR CGC 9.5').all, ['graded_9']);
   assert.deepEqual(segmentsOf('Dracaufeu ex 199/165 FR BGS 8').all, ['graded_other']);
-  assert.deepEqual(segmentsOf('Dracaufeu ex 199/165 FR near mint').all, ['raw', 'raw_nm']);
+  assert.deepEqual(segmentsOf('Dracaufeu ex 199/165 FR near mint').all, ['raw_nm']);
   assert.deepEqual(segmentsOf('Dracaufeu ex 199/165 FR').all, ['raw']);
 });
 
@@ -94,4 +94,24 @@ test('variantes régionales, préventes et défauts incompatibles avec NM', () =
     assert.equal(parseListings([item('Miaouss 144/128 NM FR ' + suffix, 12)], q, true).length, 0, suffix);
   }
   assert.equal(isRelevant('Miaouss d’Alola 139/128 FR NM', { ...q, name: "Miaouss d'Alola", localId: '139' }), true);
+});
+
+test('la référence complète, l’état et la langue doivent être cohérents', () => {
+  for (const title of [
+    '199/165 FR contrefaçon',
+    '199/165 FR lot de deux',
+    '199/165 FR + 2 cartes',
+    '199/165 FR / EN',
+    '199/165 FR grade 9',
+    '199/165 FR PSA',
+    '199/165 FR NM non gradée PSA 9',
+    '199/165 FR proxie',
+    '199/165 FR version chinoise',
+    '199/165 FR 200/165',
+    '199 FR',
+    '199/9999 FR',
+  ]) {
+    assert.equal(parseListings([item('Dracaufeu ex ' + title, 50)], dracaufeu, true).length, 0, title);
+  }
+  assert.equal(parseListings([item('Dracaufeu ex 199/165 FR', 50, { seller: { feedbackScore: 0 } })], dracaufeu, true).length, 0);
 });

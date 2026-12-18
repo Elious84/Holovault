@@ -10,11 +10,11 @@ export const SIGNALS: Record<Signal, { label: string; color: string; hint: strin
 };
 
 export const SEGMENTS: Record<Segment, { label: string; short: string; hint: string }> = {
-  raw: { label: 'Non gradée (tous états)', short: 'Non gradée', hint: 'Toutes les annonces de cartes non gradées' },
+  raw: { label: 'Non gradée hors quasi neuve', short: 'Non gradée', hint: 'Cartes non gradées sans mention quasi neuve' },
   raw_nm: { label: 'Non gradée — quasi neuve', short: 'Quasi neuve', hint: 'Titre annonçant « NM », « mint », « neuve »…' },
   graded_10: { label: 'Gradée 10', short: 'Gradée 10', hint: 'PSA, PCA, CGC… note 10' },
   graded_9: { label: 'Gradée 9 / 9,5', short: 'Gradée 9', hint: 'Note 9 ou 9,5' },
-  graded_other: { label: 'Gradée ≤ 8,5', short: 'Gradée ≤ 8,5', hint: 'Autres notes ou note non précisée' },
+  graded_other: { label: 'Gradée ≤ 8,5', short: 'Gradée ≤ 8,5', hint: 'Autres notes explicites' },
 };
 
 export const PERIODS: { id: Period; label: string }[] = [

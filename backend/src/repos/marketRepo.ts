@@ -5,12 +5,12 @@ import type { MarketIndexTable } from '../db/schema.ts';
 
 export function marketRepo(db: DB) {
   return {
-    results: () => db.selectFrom('outcomes').selectAll().execute(),
-    recorded: (day: string) => db.selectFrom('outcomes').select('day').where('day', '=', day).executeTakeFirst(),
+    results: () => db.selectFrom('outcomes').where('cohort', 'not like', 'archive%').selectAll().execute(),
+    recorded: (day: string) => db.selectFrom('outcomes').where('cohort', 'not like', 'archive%').select('day').where('day', '=', day).executeTakeFirst(),
     async record(rows: Database['outcomes'][]) {
       if (!rows.length) return;
       await db.transaction().execute(async (tx) => {
-        if (await tx.selectFrom('outcomes').select('day').where('day', '=', rows[0]!.day).executeTakeFirst()) return;
+        if (await tx.selectFrom('outcomes').where('cohort', 'not like', 'archive%').select('day').where('day', '=', rows[0]!.day).executeTakeFirst()) return;
         for (let i = 0; i < rows.length; i += 50)
           await tx
             .insertInto('outcomes')
@@ -25,13 +25,13 @@ export function marketRepo(db: DB) {
         for (let i = 0; i < rows.length; i += 200) {
           await trx
             .insertInto('market_index')
-            .values(rows.slice(i, i + 200))
+            .values(rows.slice(i, i + 200).map((r) => ({ ...r, separated: 1 })))
             .execute();
         }
       });
     },
     index(sinceDay: string | null) {
-      let q = db.selectFrom('market_index').selectAll();
+      let q = db.selectFrom('market_index').selectAll().where('separated', '=', 1);
       if (sinceDay) q = q.where('day', '>=', sinceDay);
       return q.orderBy('day', 'asc').execute();
     },

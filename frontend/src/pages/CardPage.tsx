@@ -1,6 +1,9 @@
 import { ConfidenceDetails } from '../components/cards/ConfidenceDetails';
 // Fiche détaillée d'une carte : prix FR par état, historique, prévision, score, annonces sources, collection.
 import { useEffect, useState } from 'react';
+import { api } from '../api/client';
+import { useQuery } from '@tanstack/react-query';
+import type { HistoryPoint } from '../api/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useCard, useHistory, useMe } from '../api/queries';
@@ -161,6 +164,7 @@ export default function CardPage() {
           ) : null}
 
           <HistorySection id={c.id} segment={segment} />
+          <Legacy key={c.id} id={c.id} />
           <ForecastSection id={c.id} segment={segment} />
 
           <Panel className="mt-6">
@@ -195,7 +199,7 @@ export default function CardPage() {
           </Panel>
 
           <Panel className="mt-6">
-            <SectionHeader icon="🔎" title="Annonces sources" sub="Échantillon des annonces retenues au dernier relevé, pour vérifier les prix à la source." />
+            <SectionHeader icon="🔎" title="Annonces sources" sub="Prix demandés sur eBay.fr. Les annonces écartées de la cote sont signalées." />
             {d.listings.length ? (
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {d.listings.map((l) => (
@@ -206,9 +210,10 @@ export default function CardPage() {
                       rel="noopener noreferrer nofollow"
                       className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-3 py-2 text-sm transition hover:bg-white/[0.07]"
                     >
-                      <span className="min-w-0 truncate text-muted">
+                      <span className="min-w-0 break-words text-muted">
                         <span className="mr-2 rounded bg-white/5 px-1.5 py-0.5 text-[11px] font-bold text-ink">{l.grade ?? SEGMENTS[l.segment].short}</span>
                         {l.title}
+                        {l.exclusion && <small className="block text-ember">Exclue de la cote · {l.exclusion}</small>}
                         {l.first_seen && <small className="block text-muted">Vue depuis le {dateTime(l.first_seen)}</small>}
                       </span>
                       <b className="tnum shrink-0 font-mono">
@@ -420,5 +425,51 @@ function HistorySection({ id, segment }: { id: string; segment: Segment }) {
         </EmptyState>
       )}
     </Panel>
+  );
+}
+
+function Legacy({ id }: { id: string }) {
+  const [open, set] = useState(false);
+  const q = useQuery({
+    queryKey: ['archive', id],
+    queryFn: () => api<{ points: HistoryPoint[] }>('/api/cards/' + encodeURIComponent(id) + '/legacy'),
+    enabled: open,
+  });
+  return (
+    <details className="panel mt-3 p-4 text-sm" onToggle={(e) => set(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-bold text-volt">Archives des prix non gradés · ancienne méthode</summary>
+      <p className="my-3">
+        Ces prix demandés mélangeaient les quasi neuves et les autres cartes non gradées. Historique en lecture seule, exclu des indicateurs, variations et
+        prévisions actuels.
+      </p>
+      {q.isError ? (
+        <ErrorState error={q.error} retry={() => q.refetch()} />
+      ) : !q.data ? (
+        <Skeleton className="h-16" />
+      ) : !q.data.points.length ? (
+        <p>Aucun ancien relevé.</p>
+      ) : (
+        <div className="overflow-auto max-h-64" tabIndex={0} role="region" aria-label="Anciennes cotes">
+          <table className="w-full text-left">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Médiane</th>
+                <th>Offres</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...q.data.points].reverse().map((p, i) => (
+                <tr key={i}>
+                  <td>{dateTime(p.t)}</td>
+                  <td>{p.median === null ? 'Sans cote FR' : eur(p.median, 2)}</td>
+                  <td>{p.offers}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
   );
 }

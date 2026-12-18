@@ -139,6 +139,10 @@ export function cardsRouter(ctx: AppContext) {
     });
   });
 
+  r.get('/cards/:id/legacy',async(req,res)=>{
+    if(!(await repos.cards.get(req.params.id)))throw notFound('Carte')
+    res.json({points:await repos.prices.history(req.params.id,'raw',null,true)})
+  })
   r.get('/cards/:id/history', async (req, res) => {
     const id = parse(z.string().min(1).max(60), req.params.id);
     const q = parse(z.object({ segment: z.enum(SEGMENTS as [Segment, ...Segment[]]).default('raw'), period: z.enum(Object.keys(PERIOD_DAYS) as [string, ...string[]]).default('90d') }), req.query);

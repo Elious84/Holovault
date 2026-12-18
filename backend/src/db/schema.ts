@@ -36,6 +36,7 @@ export interface CardsTable {
 }
 
 interface PriceStats {
+  separated:Generated<number>;
   offers: number;
   price_min: number | null;
   price_p25: number | null;
@@ -70,6 +71,7 @@ export interface PriceLatestTable extends PriceStats {
 }
 
 export interface ListingsSampleTable {
+  exclusion:string|null;
   first_seen: string | null;
   previous_price: number | null;
   changed_at: string | null;
@@ -173,13 +175,13 @@ export interface Database {
   collection_quality: { card_id: string; checked_at: string; received: number; accepted: number; incomplete: number };
   notifications: NotificationRow;
   alert_email: { user_id: number; email: string };
-  deals: Deal;
+  deals: Deal & {separated:Generated<number>};
   sets: SetsTable;
   cards: CardsTable;
   price_snapshots: PriceSnapshotsTable;
   price_latest: PriceLatestTable;
   listings_sample: ListingsSampleTable;
-  market_index: MarketIndexTable;
+  market_index: MarketIndexTable & {separated:Generated<number>};
   card_views: CardViewsTable;
   api_usage: ApiUsageTable;
   provider_status: ProviderStatusTable;

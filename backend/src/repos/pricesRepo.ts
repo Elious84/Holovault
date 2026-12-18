@@ -35,6 +35,7 @@ export function pricesRepo(db: DB) {
       .select('price_median')
       .where('card_id', '=', cardId)
       .where('segment', '=', segment)
+      .where((e) => e.or([e('segment', '!=', 'raw'), e('separated', '=', 1)]))
       .where('price_median', 'is not', null)
       .where('captured_at', '<=', to)
       .where('captured_at', '>=', from)
@@ -71,7 +72,7 @@ export function pricesRepo(db: DB) {
           const { offers_total, segment, evidence, ...p } = s;
           await trx
             .insertInto('price_snapshots')
-            .values({ card_id: cardId, source: 'ebay_fr', segment, captured_at: capturedAt, currency: 'EUR', lang_method: langMethod, ...p })
+            .values({ separated: 1, card_id: cardId, source: 'ebay_fr', segment, captured_at: capturedAt, currency: 'EUR', lang_method: langMethod, ...p })
             .execute();
           const c = changes.get(segment) ?? {};
           if (segment === 'raw' && langMethod !== 'demo' && p.offers > 0 && p.price_median && p.price_median > 0) {
@@ -79,12 +80,14 @@ export function pricesRepo(db: DB) {
               .updateTable('outcomes')
               .set({ closing: p.price_median, closed: capturedAt })
               .where('card_id', '=', cardId)
+              .where('cohort', 'not like', 'archive%')
               .where('closing', 'is', null)
               .where('due', '<=', capturedAt)
               .where('deadline', '>', capturedAt)
               .execute();
           }
           const row = {
+            separated: 1,
             card_id: cardId,
             segment,
             source: 'ebay_fr',
@@ -113,7 +116,7 @@ export function pricesRepo(db: DB) {
         if (deals.length)
           await trx
             .insertInto('deals')
-            .values(deals.map((d) => ({ ...d, card_id: cardId, captured_at: capturedAt })))
+            .values(deals.map((d) => ({ ...d, separated: 1, card_id: cardId, captured_at: capturedAt })))
             .execute();
         const quality = { card_id: cardId, checked_at: capturedAt, received, accepted: sample.length, incomplete: 0 };
         await trx
@@ -197,6 +200,7 @@ export function pricesRepo(db: DB) {
         .innerJoin('cards', 'cards.id', 'deals.card_id')
         .innerJoin('sets', 'sets.id', 'cards.set_id')
         .selectAll('deals')
+        .where('deals.separated', '=', 1)
         .select(['cards.name', 'sets.name as extension', 'cards.rarity'])
         .where('discount', '>=', q.discount)
         .where('captured_at', '>', since)
@@ -232,6 +236,7 @@ export function pricesRepo(db: DB) {
         .where('card_id', '=', cardId)
         .where('price_median', 'is not', null)
         .where('lang_method', '!=', 'demo')
+        .where((e) => e.or([e('segment', '!=', 'raw'), e('separated', '=', 1)]))
         .where('captured_at', '>=', start)
         .where('captured_at', '<', end)
         .groupBy('segment')
@@ -239,11 +244,21 @@ export function pricesRepo(db: DB) {
       return new Map(data.map((x) => [x.segment, Number(x.days)]));
     },
     latestFor(cardId: string): Promise<PriceLatest[]> {
-      return db.selectFrom('price_latest').selectAll().where('card_id', '=', cardId).execute();
+      return db
+        .selectFrom('price_latest')
+        .selectAll()
+        .where((e) => e.or([e('segment', '!=', 'raw'), e('separated', '=', 1)]))
+        .where('card_id', '=', cardId)
+        .execute();
     },
 
     allLatest(segment: Segment): Promise<PriceLatest[]> {
-      return db.selectFrom('price_latest').selectAll().where('segment', '=', segment).execute();
+      return db
+        .selectFrom('price_latest')
+        .selectAll()
+        .where((e) => e.or([e('segment', '!=', 'raw'), e('separated', '=', 1)]))
+        .where('segment', '=', segment)
+        .execute();
     },
 
     sample(cardId: string) {
@@ -258,12 +273,13 @@ export function pricesRepo(db: DB) {
         .execute();
     },
 
-    async history(cardId: string, segment: Segment, sinceIso: string | null): Promise<HistoryPoint[]> {
+    async history(cardId: string, segment: Segment, sinceIso: string | null, archive = false): Promise<HistoryPoint[]> {
       let q = db
         .selectFrom('price_snapshots')
         .select(['captured_at', 'price_median', 'price_min', 'price_max', 'price_p25', 'price_p75', 'offers'])
         .where('card_id', '=', cardId)
         .where('segment', '=', segment);
+      if (segment === 'raw') q = q.where('separated', '=', archive ? 0 : 1);
       if (sinceIso) q = q.where('captured_at', '>=', sinceIso);
       const rows = await q.orderBy('captured_at', 'asc').execute();
       return rows.map((r) => ({
@@ -285,10 +301,10 @@ export function pricesRepo(db: DB) {
         JOIN (
           SELECT card_id, substr(captured_at, 1, 10) AS day, max(captured_at) AS last
           FROM price_snapshots
-          WHERE segment = ${segment} AND price_median IS NOT NULL AND captured_at >= ${sinceIso}
+          WHERE (segment <> 'raw' OR separated = 1) AND segment = ${segment} AND price_median IS NOT NULL AND captured_at >= ${sinceIso}
           GROUP BY card_id, substr(captured_at, 1, 10)
         ) l ON l.card_id = s.card_id AND l.last = s.captured_at
-        WHERE s.segment = ${segment} AND s.price_median IS NOT NULL
+        WHERE (s.segment <> 'raw' OR s.separated = 1) AND s.segment = ${segment} AND s.price_median IS NOT NULL
       `.execute(db);
       return rows.rows;
     },
@@ -301,13 +317,13 @@ export function pricesRepo(db: DB) {
       const d30 = new Date(nowMs - 30 * DAY).toISOString();
       const d180 = new Date(nowMs - 180 * DAY).toISOString();
       const daily = await sql`
-        DELETE FROM price_snapshots WHERE captured_at < ${d30} AND captured_at >= ${d180} AND id NOT IN (
+        DELETE FROM price_snapshots WHERE (segment <> 'raw' OR separated = 1) AND captured_at < ${d30} AND captured_at >= ${d180} AND id NOT IN (
           SELECT max(id) FROM price_snapshots WHERE captured_at < ${d30} AND captured_at >= ${d180}
           GROUP BY card_id, segment, substr(captured_at, 1, 10)
         )`.execute(db);
       // Semaine = numéro de jour depuis une date fixe, divisé par 7 (même calcul en SQLite et PostgreSQL)
       const weekly = await sql`
-        DELETE FROM price_snapshots WHERE captured_at < ${d180} AND id NOT IN (
+        DELETE FROM price_snapshots WHERE (segment <> 'raw' OR separated = 1) AND captured_at < ${d180} AND id NOT IN (
           SELECT max(id) FROM price_snapshots WHERE captured_at < ${d180}
           GROUP BY card_id, segment, substr(captured_at, 1, 4), (CAST(substr(captured_at, 6, 2) AS INTEGER) * 31 + CAST(substr(captured_at, 9, 2) AS INTEGER)) / 7
         )`.execute(db);
@@ -317,6 +333,7 @@ export function pricesRepo(db: DB) {
     async snapshotStats() {
       const r = await db
         .selectFrom('price_snapshots')
+        .where((e) => e.or([e('segment', '!=', 'raw'), e('separated', '=', 1)]))
         .select((eb) => [eb.fn.countAll<number>().as('n'), eb.fn.min('captured_at').as('first'), eb.fn.max('captured_at').as('last')])
         .executeTakeFirst();
       return { count: Number(r?.n ?? 0), first: (r?.first as string | null) ?? null, last: (r?.last as string | null) ?? null };

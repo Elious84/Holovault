@@ -85,7 +85,7 @@ const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth
 // Facteur commun du marché : légère hausse sur l'année, avec des phases
 const market = Array.from({ length: 366 }, () => gauss() * 0.004);
 
-let rows: PriceSnapshotsTable[] = [];
+let rows: import('kysely').Insertable<PriceSnapshotsTable>[] = [];
 let inserted = 0;
 const flush = async () => {
   for (let i = 0; i < rows.length; i += 400) await db.insertInto('price_snapshots').values(rows.slice(i, i + 400) as never).execute();
@@ -129,8 +129,8 @@ for (const [cardId, segs] of byCard) {
         price_mean: r(1.01, 1.07),
         price_p75: r(1.06, 1.15),
         price_max: r(1.25, 1.7),
-        lang_method: 'demo',
-      } as PriceSnapshotsTable);
+        separated:1,lang_method: 'demo',
+      });
     }
   }
   if (rows.length > 4000) await flush();

@@ -36,7 +36,7 @@ export interface ParsedListing {
   url: string;
   condition: string | null;
   segment: Segment;
-  segments: Segment[]; // tous les segments auxquels l'annonce contribue (ex. raw + raw_nm)
+  segments: Segment[]; // un seul état par annonce
   grade: string | null;
 }
 
@@ -53,7 +53,7 @@ const FRENCH = /\b(fr|vf|francais|francaise|version francaise|french)\b/;
 
 /** Annonces qui ne sont pas une carte seule et authentique */
 const EXCLUDED =
-  /\b(prevente|pre vente|precommande|pre commande|presale|pre order|preorder|reservation|reservee?|duo|bundle|\d+ cartes|lot|lots|proxy|proxies|custom|fake|faux|fausse|replique|replica|repro|reproduction|orica|fan art|fanart|metal|metallique|gold metal|jumbo|geante|oversize|booster|boosters|display|coffret|etb|blister|tin|pokebox|au choix|a choisir|choisissez|choix|pick|playset|code|digital|online|tcg live|sticker|autocollant|classeur|portfolio|sleeve|toploader|print|impression|poster|affiche|cosplay|figurine|peluche|plush)\b/;
+  /\b(contrefacons?|imitation|factice|bootleg|proxie|non officielle?|non authentique|counterfeit|fac simile|copies?|reproductions?|pack|paire|trio|ensemble|lot de|deux cartes|trois cartes|prevente|pre vente|precommande|pre commande|presale|pre order|preorder|reservation|reservee?|duo|bundle|\d+ cartes|lot|lots|proxy|proxies|custom|fake|faux|fausse|replique|replica|repro|reproduction|orica|fan art|fanart|metal|metallique|gold metal|jumbo|geante|oversize|booster|boosters|display|coffret|etb|blister|tin|pokebox|au choix|a choisir|choisissez|choix|pick|playset|code|digital|online|tcg live|sticker|autocollant|classeur|portfolio|sleeve|toploader|print|impression|poster|affiche|cosplay|figurine|peluche|plush)\b/;
 
 const GRADERS = /\b(psa|pca|cgc|bgs|beckett|sgc|ace|ccc|collect aura|tag|ags|gma|mnt|ksa|gem mint)\b/;
 const GRADE =
@@ -91,6 +91,7 @@ export function isRelevant(titleRaw: string, q: CardQuery): boolean {
     const m = fractions[0]!;
     return fractions.length === 1 && stripZeros(m[1]!) === num && (!q.setTotal || Number(m[2]) === q.setTotal);
   }
+  if (q.setTotal || title.includes('/')) return false;
   return new RegExp(`(^|[^\\d.,])(#|n°|no\\.?\\s*)?0*${escapeRe(num)}(?![\\d.,]|\\s*(€|eur|euros|%|cm|mm|x\\b))`).test(title);
 }
 
@@ -120,9 +121,8 @@ export function segmentsOf(titleRaw: string, conditionId?: string): { primary: S
     const s: Segment = g.value === 10 ? 'graded_10' : g.value !== null && g.value >= 9 ? 'graded_9' : 'graded_other';
     return { primary: s, all: [s], grade: g.label };
   }
-  const all: Segment[] = ['raw'];
-  if (NEAR_MINT.test(normalize(titleRaw))) all.push('raw_nm');
-  return { primary: all[all.length - 1] as Segment, all, grade: null };
+  const primary = NEAR_MINT.test(normalize(titleRaw)) ? 'raw_nm' : 'raw';
+  return { primary, all: [primary], grade: null };
 }
 
 /**
@@ -136,6 +136,14 @@ export function parseListings(items: EbayItemSummary[], q: CardQuery, languageFr
   for (const it of items) {
     if (!it.itemId || !it.title) continue;
     const t = normalize(it.title);
+    if (it.seller?.feedbackScore !== undefined && !(it.seller.feedbackScore > 0)) continue;
+    if (
+      /\b(?:fr|vf)\s*[/+&]\s*(?:en|it|es|de|pt)\b|\b(?:en|it|es|de|pt)\s*[/+&]\s*(?:fr|vf)\b|\b(?:uk|usa|en anglais|international|multilingue|eu version|chs|cht|chn|japones|taiwan|kor)\b/.test(
+        t,
+      )
+    )
+      continue;
+    if (/\s\+\s|\b(?:gradee?|graded|slab|certifiee?|notation|note)\b/.test(t) && !gradeOf(t).label) continue;
     if (/🇬🇧|🇺🇸|🇩🇪|🇮🇹|🇰🇷|🇨🇳|🇪🇸|🇯🇵/.test(t)) continue;
     if (
       /\b(reverse|revers[e]? holo|1(?:ere|re|st)? edition|edition 1|premiere edition|first edition|shadowless|stamped|estampillee?|signee?|dedicacee?|misprint|erreur|reprint|copie|x\s*\d+|\d+\s*x|potentiel(?:le)?|probable|peut etre|ita|deu|esp|kor|cn|kr|us)\b/.test(
@@ -164,8 +172,8 @@ export function parseListings(items: EbayItemSummary[], q: CardQuery, languageFr
     if (seen.has(it.itemId)) continue;
     seen.add(it.itemId);
     const seg = segmentsOf(it.title, it.conditionId);
-    if (it.conditionId === '4000' && seg.grade) continue;
-    if (it.conditionId === '2750' && !seg.grade) continue;
+    if (it.conditionId === '4000' && seg.primary.startsWith('graded')) continue;
+    if (seg.primary.startsWith('graded') && (!seg.grade || /\b(non gradee?|ungraded|raw|possible|probable|potentiel|style|estim[eé]e?)\b/.test(t))) continue;
     out.push({
       itemId: it.itemId,
       shipping: it.deliveryZip ? shippingFor(it.shippingOptions) : null,

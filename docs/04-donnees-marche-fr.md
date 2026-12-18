@@ -51,3 +51,6 @@ Nombre d'offres, minimum, 1er quartile, médiane, moyenne, 3e quartile, maximum,
 Seul eBay.fr est branché. Les offres portant des marqueurs de conversion de devise sont écartées. Une fiche expose priceSources, avec une liste de médianes par état, datées séparément et accompagnées de leur effectif. Une panne est distinguée d’une absence de cote.
 
 Chaque nouveau fournisseur devra justifier les droits de diffusion, la langue française, le pays vendeur FR, le montant en euros sans conversion, la variante et l’état. Le contrat PriceSource lit les relevés via un adaptateur par fournisseur. Ajouter ce lecteur à compareSources sans écraser price_latest, dont la clé carte/état reste réservée à eBay. Garder des historiques séparés et ne pas agréger les médianes.
+
+## Séries séparées
+Depuis la migration 013, une offre ne contribue qu’à un état. Les anciennes médianes non gradées incluaient des quasi neuves. Elles restent consultables via les archives de la fiche et GET /api/cards/:id/legacy. Les variations, l’indice et les projections repartent sur la série séparée. Les anciennes recommandations sont écartées de la mesure des résultats. Les relevés peuvent être temporairement absents. Les prix sont des demandes en euros, hors port. Les doublons vendeur et les prix atypiques de l’échantillon affiché portent un motif d’exclusion.

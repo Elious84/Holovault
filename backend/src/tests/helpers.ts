@@ -60,6 +60,7 @@ const LISTINGS: Record<string, [string, number, string?][]> = {
     ['Dracaufeu ex 199/165 151 FR', 300],
     ['Dracaufeu ex 199/165 151 VF near mint', 320],
     ['Dracaufeu ex 199/165 151', 310],
+    ['Dracaufeu ex 199/165 151 FR très bon état', 320],
     ['Dracaufeu ex 199/165 japonaise', 150],
     ['Dracaufeu ex 199/165 PCA 10 FR', 900, '2750'],
     ['Lot de cartes Dracaufeu ex 199/165', 50],

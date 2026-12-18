@@ -208,7 +208,16 @@ test('premier passage : plus de cartes par cycle tant que le quota garde 25 % de
 test('historique compacté : un relevé par jour après 30 j, par semaine après 180 j, récents intacts', async () => {
   const db = app.ctx.db;
   const now = Date.parse('2026-12-16T12:00:00Z');
-  const base = { card_id: 'sv03.5-199', source: 'ebay_fr', segment: 'raw' as const, currency: 'EUR', offers: 3, price_median: 300, lang_method: 'aspect' };
+  const base = {
+    separated: 1,
+    card_id: 'sv03.5-199',
+    source: 'ebay_fr',
+    segment: 'raw' as const,
+    currency: 'EUR',
+    offers: 3,
+    price_median: 300,
+    lang_method: 'aspect',
+  };
   await db.deleteFrom('price_snapshots').execute();
   const at = (daysAgo: number, h: number) => new Date(now - daysAgo * 864e5 + h * 3600e3).toISOString();
   const rows = [
@@ -286,4 +295,29 @@ test('historique, indice et première prévision sur huit jours cotés couvrant 
   const index = (await call('GET', '/api/market/index?period=all')).body.points;
   assert.equal(index.length, 15);
   assert.ok(index.at(-1).index_value > index[0].index_value);
+});
+
+test('ancienne cote isolée des séries actives et des statistiques', async (t) => {
+  const a = await startApp(fakes.base);
+  t.after(a.close);
+  await a.ctx.catalog.run();
+  const id = 'sv03.5-199';
+  await a.ctx.db
+    .insertInto('price_snapshots')
+    .values({
+      card_id: id,
+      segment: 'raw',
+      price_median: 123,
+      offers: 4,
+      source: 'ebay_fr',
+      currency: 'EUR',
+      lang_method: 'aspect',
+      captured_at: new Date().toISOString(),
+    })
+    .execute();
+  const get = client(a.base);
+  assert.equal((await get('GET', '/api/cards/' + id + '/legacy')).body.points[0].median, 123);
+  assert.equal((await get('GET', '/api/cards/' + id + '/history')).body.points.length, 0);
+  assert.equal((await a.ctx.repos.prices.dailyMedians('raw', '')).length, 0);
+  assert.equal((await a.ctx.repos.prices.snapshotStats()).count, 0);
 });
