@@ -98,6 +98,10 @@ test('comptes : inscription, session, isolation des collections, CSRF', async ()
   assert.equal(wa.body.items.length, 1);
   assert.equal(wa.body.items[0].price_at_add, 310);
   assert.equal(wa.body.items[0].buy_price, 250);
+  await app.ctx.db.updateTable('watchlist').set({ added_at: '2020-01-01T00:00:00.000Z' }).where('card_id', '=', 'sv03.5-199').execute();
+  const archived = (await alice('GET', '/api/me/watchlist')).body.items[0];
+  assert.equal(archived.price_at_add, null);
+  assert.equal(archived.buy_price, 250);
   assert.equal((await bob('GET', '/api/me/watchlist')).body.items.length, 0, 'Bob ne voit pas la collection d’Alice');
   assert.equal((await bob('DELETE', '/api/me/watchlist/sv03.5-199')).status, 404, 'Bob ne peut pas la modifier');
 
@@ -388,4 +392,20 @@ test('état, confiance et comparaison emploient la même cote', async (t) => {
   assert.equal((await get('GET', '/api/cards?segment=raw_nm&max=319')).body.total, 0);
   assert.equal((await get('GET', '/api/cards?confidence=101')).status, 400);
   assert.equal((await get('GET', '/api/cards?confidence=80&signal=unpriced')).status, 400);
+});
+
+test('la première ouverture après séparation relance une cote mixte récente une seule fois', async (t) => {
+  const a = await startApp(fakes.base);
+  t.after(a.close);
+  await a.ctx.catalog.run();
+  const id = 'sv03.5-199';
+  const card = (await a.ctx.repos.cards.get(id))!;
+  const { priceRefresh, db, repos } = a.ctx;
+  await priceRefresh.refreshCard(card);
+  await db.updateTable('price_latest').set({ separated: 0 }).where('card_id', '=', id).where('segment', '=', 'raw').execute();
+  const request = await priceRefresh.requestCard((await repos.cards.get(id))!);
+  assert.ok(request);
+  await request.done;
+  assert.ok((await repos.prices.latestFor(id)).some((p) => p.segment === 'raw'));
+  assert.equal(await priceRefresh.requestCard((await repos.cards.get(id))!), null);
 });

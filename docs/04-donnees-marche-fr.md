@@ -60,3 +60,7 @@ Le dernier prix demandé est comparé à la dernière médiane disponible au plu
 
 ## Explorer
 Le filtre d’état change ensemble les offres, la médiane, le score, les variations et la confiance. Une confiance inconnue ne satisfait aucun seuil numérique. Les raretés « Magnifique » et « Magnifique rare » sont regroupées. La sélection de cinq cartes maximum se partage avec son état. Le mode tableau n’affiche pas les visuels. Les images de la grille après les premières cartes et les vignettes des annonces sont chargées à la demande.
+
+### Transition des cotes non gradées
+
+Si la dernière cote non gradée mélange encore les états, ouvrir la fiche permet de demander un nouveau relevé même avant expiration du cache, dans les limites du quota. Une recherche sans offre ne déclenche pas de boucle. La collection ignore les médianes non gradées enregistrées à l’ajout avant la migration 013 et conserve les prix d’achat saisis. Les anciens relevés restent consultables dans les archives.

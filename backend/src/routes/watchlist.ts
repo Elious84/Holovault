@@ -58,11 +58,13 @@ export function watchlistRouter(ctx: AppContext) {
   r.get('/me/watchlist', async (req, res) => {
     const items = await repos.watchlist.list(req.user!.id);
     const rows = new Map((await view.rows()).map((x) => [x.id, x]));
+    const cutoff = await repos.prices.separationDate();
     const out = await Promise.all(
       items.map(async (w) => {
         const latest = await repos.prices.latestFor(w.card_id);
         const seg = toPrice(latest.find((p) => p.segment === w.segment));
-        return { ...w, card: rows.get(w.card_id) ?? null, segmentPrice: seg };
+        const price_at_add = w.segment === 'raw' && w.added_at < cutoff ? null : w.price_at_add;
+        return { ...w, price_at_add, card: rows.get(w.card_id) ?? null, segmentPrice: seg };
       }),
     );
     res.json({ items: out });

@@ -191,7 +191,10 @@ export function createPriceRefresh({ mailer, ebay, cards, prices, providers, con
 
     /** Relève une carte jamais relevée ou ancienne dès qu'on l'ouvre (limité par heure et par quota). Renvoie la promesse ou null. */
     async requestCard(card: Card): Promise<{ done: Promise<unknown> } | null> {
-      if (!ebay || (card.price_checked_at && card.price_checked_at > freshSince(now().getTime()))) return null;
+      if (!ebay) return null;
+      if (card.price_checked_at && card.price_checked_at > freshSince(now().getTime())) {
+        if (card.price_status === 'error' || !(await prices.hasMixedQuote(card.id))) return null;
+      }
       const existing = inFlight.get(card.id);
       if (existing) return { done: existing };
       const t = now().getTime();

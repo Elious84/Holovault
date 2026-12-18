@@ -248,6 +248,20 @@ export function pricesRepo(db: DB) {
         .execute();
       return new Map(data.map((x) => [x.segment, Number(x.days)]));
     },
+    async separationDate() {
+      const result = await sql<{ applied_at: string }>`SELECT applied_at FROM schema_migrations WHERE name = '013_separate.sql'`.execute(db);
+      return result.rows[0]!.applied_at;
+    },
+    async hasMixedQuote(cardId: string) {
+      return !!(await db
+        .selectFrom('price_latest')
+        .select('card_id')
+        .where('card_id', '=', cardId)
+        .where('segment', '=', 'raw')
+        .where('separated', '=', 0)
+        .where('offers', '>', 0)
+        .executeTakeFirst());
+    },
     latestFor(cardId: string): Promise<PriceLatest[]> {
       return db
         .selectFrom('price_latest')
