@@ -165,6 +165,7 @@ export interface WatchlistTable {
 }
 
 export interface Database {
+ trades: {id:Generated<number>;user_id:number;card_id:string;segment:Segment;kind:'buy'|'sell';day:string;quantity:number;unit:number;fees:number};
  push_devices: {endpoint:string;user_id:number;keys_json:string;pending:number};
  radars: {id:string;user_id:number;filters:string;created_at:string};
  reviews: {fingerprint:string;card_id:string;verdict:string;checked:string};

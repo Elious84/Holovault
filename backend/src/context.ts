@@ -1,5 +1,6 @@
 // Assemblage des dépendances (dépôts, fournisseurs, services). Un seul endroit à modifier pour
 // changer de base de données ou de fournisseur ; les tests construisent leur propre contexte.
+import {ledgerRepo} from './repos/ledgerRepo.ts'
 import {pushRepo} from './repos/pushRepo.ts'
 import {pushProvider} from './providers/push.ts'
 import { alertsRepo } from './repos/alertsRepo.ts';
@@ -31,6 +32,7 @@ export function createContext(config: Config, handle: DbHandle) {
   const { db } = handle;
   const mailer = createMailer(config);
   const repos = {
+    ledger:ledgerRepo(db),
     push:pushRepo(db),
     alerts: alertsRepo(db),
     cards: cardsRepo(db),

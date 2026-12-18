@@ -1,3 +1,4 @@
+import { trade } from '../services/fifo.ts';
 import { endpoint, subscription } from '../providers/push.ts';
 import { search } from '../services/radar.ts';
 import { z } from 'zod';
@@ -70,6 +71,21 @@ export function operationsRouter(ctx: AppContext) {
   r.delete('/me/push', async (req, res) => {
     await repos.push.remove(req.user!.id, parse(z.object({ endpoint }), req.body).endpoint);
     res.sendStatus(204);
+  });
+  r.use('/me/trades', requireAuth, (_, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  });
+  r.get('/me/trades', async (req, res) => {
+    res.json(await repos.ledger.list(req.user!.id));
+  });
+  r.post('/me/trades', async (req, res) => {
+    const data = parse(trade, req.body);
+    if (!(await repos.cards.get(data.card_id))) throw new ApiError(404, 'Carte inconnue');
+    res.status(201).json(await repos.ledger.write(req.user!.id, data));
+  });
+  r.delete('/me/trades/:id', async (req, res) => {
+    res.json(await repos.ledger.write(req.user!.id, parse(z.coerce.number().int().positive(), req.params.id)));
   });
   return r;
 }

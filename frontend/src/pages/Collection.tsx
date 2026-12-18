@@ -92,6 +92,7 @@ export default function Collection() {
       <SectionHeader icon="⭐" title="Ma collection" sub={`${user.display_name}, tes cartes suivies et ton portefeuille, enregistrés dans ton compte.`} action={items.length ? <Button size="sm" onClick={exportCsv}>⬇ Exporter en CSV</Button> : undefined} />
 
       <Alerts user={user.id}/>
+      <Link className="inline-block py-2 underline text-volt" to="/transactions">Journal des transactions →</Link>
       <Push/>
       {v1.length > 0 && (
         <div className="panel mb-5 flex flex-wrap items-center gap-4 border-volt/30 px-5 py-4">
