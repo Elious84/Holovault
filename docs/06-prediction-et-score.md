@@ -46,3 +46,6 @@ La liquidité du score mesure des offres et leur dispersion. Le libellé ne prom
 
 ## Opportunité d’une annonce
 Le score de carte reste indépendant. Dans les bonnes affaires, les critères connus sont pondérés puis divisés par le poids disponible. Les ratios sont bornés de zéro à un. La décote relative pèse 30, la confiance 25, la fraîcheur linéaire sur six heures 15, la marge nette simulée divisée par le coût total 15, le volume de comparables rapporté à 20 offres 10 et la précision d’identification des comparables 5. Le tri ignore les simulations locales. Une marge négative contribue zéro avec son poids entier. Sans hypothèses de frais complètes, elle sort du dénominateur. Aucun seuil de score ne bloque les annonces.
+
+## Suivi prospectif
+Le premier cycle exploitable de chaque journée UTC fige les quatre sélections sans filtre, hors démonstration. Pour chaque carte, la référence est la médiane non gradée disponible à la sélection. À 30, 60 et 90 jours révolus, le premier relevé FR exploitable des 24 heures suivantes fixe définitivement le résultat. Une échéance manquée est comptée à part. Les cartes répétées à plusieurs dates ont autant d’observations. Les résultats sur /resultats décrivent les variations des médianes demandées et ne constituent ni des ventes réalisées ni un rendement net. Aucune reconstitution rétroactive.

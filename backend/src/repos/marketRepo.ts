@@ -1,14 +1,32 @@
+import type { Database } from '../db/schema.ts';
 import { sql } from 'kysely';
 import type { DB } from '../db/index.ts';
 import type { MarketIndexTable } from '../db/schema.ts';
 
 export function marketRepo(db: DB) {
   return {
+    results: () => db.selectFrom('outcomes').selectAll().execute(),
+    recorded: (day: string) => db.selectFrom('outcomes').select('day').where('day', '=', day).executeTakeFirst(),
+    async record(rows: Database['outcomes'][]) {
+      if (!rows.length) return;
+      await db.transaction().execute(async (tx) => {
+        if (await tx.selectFrom('outcomes').select('day').where('day', '=', rows[0]!.day).executeTakeFirst()) return;
+        for (let i = 0; i < rows.length; i += 50)
+          await tx
+            .insertInto('outcomes')
+            .values(rows.slice(i, i + 50))
+            .onConflict((o) => o.doNothing())
+            .execute();
+      });
+    },
     async replaceIndex(rows: MarketIndexTable[]) {
       await db.transaction().execute(async (trx) => {
         await trx.deleteFrom('market_index').execute();
         for (let i = 0; i < rows.length; i += 200) {
-          await trx.insertInto('market_index').values(rows.slice(i, i + 200)).execute();
+          await trx
+            .insertInto('market_index')
+            .values(rows.slice(i, i + 200))
+            .execute();
         }
       });
     },

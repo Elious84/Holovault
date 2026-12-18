@@ -1,6 +1,7 @@
 // Planificateur : cycle de marché toutes les MARKET_REFRESH_MINUTES (5 min par défaut),
 // catalogue toutes les CATALOG_REFRESH_HOURS, recalcul de l'indice, nettoyage des sessions.
 // Une tâche ne se chevauche jamais avec elle-même ; une erreur n'arrête jamais le planificateur.
+import {selection} from './outcomes.ts'
 import type { Config } from '../config.ts';
 import { logger } from '../logger.ts';
 import type { CardsRepo } from '../repos/cardsRepo.ts';
@@ -75,6 +76,7 @@ export function createScheduler(d: SchedulerDeps) {
         if (r.status !== 'skipped' && r.refreshed > 0) {
           await rebuildIndex();
           d.view.invalidate();
+          if(!d.config.DEMO_MODE&&!(await d.market.recorded(lastCycle.at.slice(0,10))))await d.market.record(selection(await d.view.rows()))
           d.events.emit({ type: 'market:updated', at: lastCycle.at, refreshed: r.refreshed });
         } else d.events.emit({ type: 'status', at: lastCycle.at });
         if (r.status === 'skipped') log.debug(`cycle de marché ignoré : ${r.reason}`);

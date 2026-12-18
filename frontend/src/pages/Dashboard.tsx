@@ -72,6 +72,7 @@ export default function Dashboard() {
 
       <SetupBanner />
       <Link className="inline-block text-volt underline py-2" to="/extensions">Carte thermique des extensions →</Link>
+      <Link className="inline-block text-volt underline py-2" to="/resultats">Résultats à 30, 60 et 90 jours →</Link>
       <div className="mb-4 flex gap-5 text-volt font-semibold"><a href="#interessantes">Cartes intéressantes ↓</a><Link to="/bonnes-affaires">Bonnes affaires →</Link></div>
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">

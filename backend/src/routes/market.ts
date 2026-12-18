@@ -1,3 +1,4 @@
+import {outcomes} from '../services/outcomes.ts'
 import {extensions} from '../services/extensions.ts'
 import { opportunities } from '../services/opportunities.ts';
 import { explainDeals } from '../services/confidence.ts';
@@ -19,6 +20,7 @@ const MIN_PRICE_MOVERS = 2;
 export function marketRouter(ctx: AppContext) {
   const r = Router();
   const { repos, view } = ctx;
+  r.get('/market/results',async(_,res)=>{res.json(outcomes(await repos.market.results()))})
   r.get('/market/extensions',async(_,res)=>{res.json(extensions(await view.rows()))})
   r.get('/quality', async (_req, res) => {
     res.json(await repos.prices.quality(freshSince(Date.now())));

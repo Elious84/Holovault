@@ -1,0 +1,1 @@
+CREATE TABLE outcomes (day TEXT NOT NULL, cohort TEXT NOT NULL, card_id TEXT NOT NULL,horizon INTEGER NOT NULL,baseline DOUBLE PRECISION NOT NULL, observed TEXT NOT NULL, due TEXT NOT NULL, deadline TEXT NOT NULL, closing DOUBLE PRECISION, closed TEXT, PRIMARY KEY(day,cohort,card_id,horizon)); CREATE INDEX outcomes_due ON outcomes(card_id,due,deadline);

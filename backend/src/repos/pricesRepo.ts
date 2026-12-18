@@ -74,6 +74,16 @@ export function pricesRepo(db: DB) {
             .values({ card_id: cardId, source: 'ebay_fr', segment, captured_at: capturedAt, currency: 'EUR', lang_method: langMethod, ...p })
             .execute();
           const c = changes.get(segment) ?? {};
+          if (segment === 'raw' && langMethod !== 'demo' && p.offers > 0 && p.price_median && p.price_median > 0) {
+            await trx
+              .updateTable('outcomes')
+              .set({ closing: p.price_median, closed: capturedAt })
+              .where('card_id', '=', cardId)
+              .where('closing', 'is', null)
+              .where('due', '<=', capturedAt)
+              .where('deadline', '>', capturedAt)
+              .execute();
+          }
           const row = {
             card_id: cardId,
             segment,
